@@ -6,7 +6,7 @@ Privacy-compliant event tracking library focused on exit point analysis. Built f
 
 - ✅ **Exit Point Detection** - Track where users leave
 - ✅ **High-Granularity Input Tracking** - Track input events without storing values (PII-safe)
-- ✅ **Click/Tap Tracking** - Comprehensive click event capture
+- ✅ **Click/Tap Tracking** - Comprehensive click event capture with link URL and text content
 - ✅ **Session Management** - Unique session IDs, timing, duration
 - ✅ **SPA Navigation** - Track page loads in single-page applications
 - ✅ **Privacy-First** - No PII collection, complies with Chinese PIPL
@@ -123,6 +123,31 @@ interface TrackerConfig {
 }
 ```
 
+## Test Harness
+
+A test harness is included to help you test and debug AutoCap. To run it:
+
+1. Build the library:
+   ```bash
+   npm run build
+   ```
+
+2. Start a local server in the root directory:
+   ```bash
+   npx serve
+   ```
+
+3. Open `index.html` in your browser (the server will typically show the URL, usually `http://localhost:3000`)
+
+The test harness provides:
+- Interactive testing of click, input, and page navigation events
+- Real-time event log display
+- Configuration options
+- Event export functionality
+- SPA navigation simulation
+
+**Note:** Using a local server (like `npx serve`) is recommended over opening the file directly (`file://`) because some features like `pushState` work better with HTTP.
+
 ## Event Payload Structure
 
 ```typescript
@@ -150,6 +175,9 @@ interface EventPayload {
       className?: string // Sanitized
       textLength?: number // Not content
       coordinates?: { x: number; y: number }
+      linkUrl?: string // URL of clicked link (sanitized, for <a> tags only)
+      linkText?: string // Text content of clicked link (limited to 200 chars, for <a> tags only)
+      buttonText?: string // Text content of clicked button (limited to 200 chars, for <button> and input[type="button/submit"] only)
     }
     
     // Input events

@@ -4,7 +4,7 @@
 
 import { EventPayload } from '../types';
 import { sanitizeFieldName } from '../utils/sanitize';
-import { throttle } from '../utils/throttle';
+import { debounce } from '../utils/throttle';
 
 export interface InputTrackerConfig {
   enabled: boolean;
@@ -80,9 +80,9 @@ export class InputTracker {
   };
 
   /**
-   * Throttled input handler
+   * Debounced input handler
    */
-  private throttledHandler!: (event: Event) => void;
+  private debouncedHandler!: (event: Event) => void;
 
   /**
    * Start tracking input events
@@ -90,12 +90,12 @@ export class InputTracker {
   start(): void {
     if (!this.config.enabled) return;
 
-    // Create throttled handler
-    this.throttledHandler = throttle(this.handleInput, this.config.throttle) as (event: Event) => void;
+    // Create debounced handler (wait until user stops typing)
+    this.debouncedHandler = debounce(this.handleInput, this.config.throttle) as (event: Event) => void;
 
     if (typeof document !== 'undefined') {
       // Track input events (typing)
-      document.addEventListener('input', this.throttledHandler);
+      document.addEventListener('input', this.debouncedHandler);
       
       // Track focus/blur for field interaction
       const focusHandler = (e: Event) => {
@@ -109,7 +109,7 @@ export class InputTracker {
       document.addEventListener('blur', blurHandler, true);
       
       this.boundHandlers.push(
-        { event: 'input', handler: this.throttledHandler, target: document },
+        { event: 'input', handler: this.debouncedHandler, target: document },
         { event: 'focus', handler: focusHandler, target: document },
         { event: 'blur', handler: blurHandler, target: document }
       );

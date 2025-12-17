@@ -21,7 +21,7 @@ const DEFAULT_CONFIG: Required<Omit<TrackerConfig, 'endpoint'>> & { endpoint?: s
   trackScroll: false,
   trackVisibility: false,
   trackForms: false,
-  inputThrottle: 100, // ms
+  inputThrottle: 500, // ms - debounce delay (wait until user stops typing)
   inputMinLength: 3, // minimum characters before tracking
   scrollThrottle: 200, // ms
   clickThrottle: 0, // no throttle by default

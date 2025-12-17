@@ -172,8 +172,6 @@
     }
 
     .events-list {
-      max-height: 600px;
-      overflow-y: auto;
       border: 1px solid #ddd;
       border-radius: 4px;
       padding: 10px;
@@ -592,7 +590,10 @@
               tag: el.tagName,
               ...(el.id && { id: el.id }),
               ...(el.className && { className: el.className }),
-              ...(el.coordinates && { clickPosition: el.coordinates })
+              ...(el.coordinates && { clickPosition: el.coordinates }),
+              ...(el.linkUrl && { linkUrl: el.linkUrl }),
+              ...(el.linkText && { linkText: el.linkText }),
+              ...(el.buttonText && { buttonText: el.buttonText })
             };
           }
           

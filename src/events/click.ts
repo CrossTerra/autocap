@@ -3,7 +3,7 @@
  */
 
 import { EventPayload } from '../types';
-import { sanitizeElementId, sanitizeClassName } from '../utils/sanitize';
+import { sanitizeElementId, sanitizeClassName, sanitizeUrl } from '../utils/sanitize';
 import { throttle } from '../utils/throttle';
 
 export interface ClickTrackerConfig {
@@ -63,13 +63,52 @@ export class ClickTracker {
       coordinates = { x: touch.clientX, y: touch.clientY };
     }
 
-    return {
+    const metadata: EventPayload['data']['element'] = {
       tagName,
       id,
       className,
       textLength,
       coordinates
     };
+
+    // If element is a link, extract URL and text content
+    if (tagName === 'a' && element instanceof HTMLAnchorElement) {
+      const href = element.href || element.getAttribute('href');
+      if (href) {
+        // Sanitize the URL (remove query params and hash)
+        metadata.linkUrl = sanitizeUrl(href);
+      }
+
+      // Get text content (limit to 200 characters to avoid capturing too much)
+      const textContent = element.textContent?.trim();
+      if (textContent) {
+        metadata.linkText = textContent.length > 200 
+          ? textContent.substring(0, 200) + '...' 
+          : textContent;
+      }
+    }
+
+    // If element is a button, extract text content
+    if (tagName === 'button') {
+      const textContent = element.textContent?.trim();
+      if (textContent) {
+        metadata.buttonText = textContent.length > 200 
+          ? textContent.substring(0, 200) + '...' 
+          : textContent;
+      }
+    } else if (tagName === 'input') {
+      const inputElement = element as HTMLInputElement;
+      if (inputElement.type === 'button' || inputElement.type === 'submit') {
+        const textContent = inputElement.value?.trim();
+        if (textContent) {
+          metadata.buttonText = textContent.length > 200 
+            ? textContent.substring(0, 200) + '...' 
+            : textContent;
+        }
+      }
+    }
+
+    return metadata;
   }
 
   /**

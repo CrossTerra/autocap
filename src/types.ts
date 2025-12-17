@@ -58,6 +58,9 @@ export interface EventPayload {
       className?: string; // Sanitized
       textLength?: number; // Not content
       coordinates?: { x: number; y: number };
+      linkUrl?: string; // URL of clicked link (sanitized)
+      linkText?: string; // Text content of clicked link (limited length)
+      buttonText?: string; // Text content of clicked button (limited length)
     };
     
     // Input events
