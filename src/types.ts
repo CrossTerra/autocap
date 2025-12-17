@@ -16,6 +16,7 @@ export interface TrackerConfig {
   
   // Throttling
   inputThrottle?: number; // milliseconds
+  inputMinLength?: number; // minimum characters before tracking input events
   scrollThrottle?: number; // milliseconds
   clickThrottle?: number; // milliseconds
   

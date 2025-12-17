@@ -9,6 +9,7 @@ import { throttle } from '../utils/throttle';
 export interface InputTrackerConfig {
   enabled: boolean;
   throttle: number;
+  minLength?: number; // minimum characters before tracking
   safelist: string[];
   onEvent: (payload: EventPayload) => void;
 }
@@ -56,6 +57,11 @@ export class InputTracker {
 
     // Never access or store the value - only get length
     const inputLength = target.value ? target.value.length : 0;
+    
+    // Only track if minimum length threshold is met
+    const minLength = this.config.minLength || 0;
+    if (inputLength < minLength) return;
+
     const inputType = target.type || 'text';
     const fieldName = sanitizeFieldName(target.name || target.id);
 

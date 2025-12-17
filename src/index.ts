@@ -22,6 +22,7 @@ const DEFAULT_CONFIG: Required<Omit<TrackerConfig, 'endpoint'>> & { endpoint?: s
   trackVisibility: false,
   trackForms: false,
   inputThrottle: 100, // ms
+  inputMinLength: 3, // minimum characters before tracking
   scrollThrottle: 200, // ms
   clickThrottle: 0, // no throttle by default
   sanitizeUrls: true,
@@ -65,6 +66,7 @@ export class Tracker {
     this.inputTracker = new InputTracker({
       enabled: this.config.trackInputs,
       throttle: this.config.inputThrottle,
+      minLength: this.config.inputMinLength,
       safelist: this.config.safelist,
       onEvent: (payload) => this.handleEvent(payload)
     });
