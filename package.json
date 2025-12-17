@@ -1,0 +1,35 @@
+{
+  "name": "autocap",
+  "version": "0.1.0",
+  "description": "Privacy-compliant event tracking library for exit point analysis",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/autocap.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist/**"
+  ],
+  "scripts": {
+    "dev": "rollup -c -w",
+    "build": "tsc --noEmit && rollup -c --environment NODE_ENV:production",
+    "test": "echo \"Tests coming soon\"",
+    "lint": "eslint src/**/*.ts"
+  },
+  "keywords": [
+    "analytics",
+    "tracking",
+    "events",
+    "privacy",
+    "exit-tracking"
+  ],
+  "devDependencies": {
+    "@rollup/plugin-commonjs": "^25.0.7",
+    "@rollup/plugin-node-resolve": "^15.2.3",
+    "@rollup/plugin-typescript": "^11.1.5",
+    "@types/node": "^20.10.0",
+    "rollup": "^4.6.0",
+    "rollup-plugin-terser": "^7.0.2",
+    "typescript": "^5.3.3"
+  }
+}
+

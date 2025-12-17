@@ -1,0 +1,106 @@
+/**
+ * Exit point detection - track where users leave
+ */
+
+import { EventPayload } from '../types';
+import { sanitizeElementId, sanitizeClassName } from '../utils/sanitize';
+
+export interface ExitTrackerConfig {
+  enabled: boolean;
+  onEvent: (payload: EventPayload) => void;
+}
+
+export class ExitTracker {
+  private config: ExitTrackerConfig;
+  private boundHandlers: Array<{ event: string; handler: EventListener; target: EventTarget }> = [];
+  private lastInteraction: { type: string; element?: Element; timestamp: number } | null = null;
+  private pageStartTime: number = 0;
+
+  constructor(config: ExitTrackerConfig) {
+    this.config = config;
+    if (typeof window !== 'undefined') {
+      this.pageStartTime = Date.now();
+    }
+  }
+
+  /**
+   * Track last interaction before exit
+   */
+  trackInteraction(type: string, element?: Element): void {
+    this.lastInteraction = {
+      type,
+      element: element || undefined,
+      timestamp: Date.now()
+    };
+  }
+
+  /**
+   * Extract exit element metadata
+   */
+  private extractExitElement(element: Element | undefined): EventPayload['data']['exitElement'] | undefined {
+    if (!element) return undefined;
+
+    return {
+      tagName: element.tagName.toLowerCase(),
+      id: sanitizeElementId((element as HTMLElement).id),
+      className: sanitizeClassName((element as HTMLElement).className)
+    };
+  }
+
+  /**
+   * Track exit event
+   */
+  private trackExit = (event: BeforeUnloadEvent | Event): void => {
+    if (!this.config.enabled) return;
+
+    const timeOnPage = Date.now() - this.pageStartTime;
+    const lastInteractionType = this.lastInteraction?.type || 'unknown';
+    const exitElement = this.lastInteraction?.element 
+      ? this.extractExitElement(this.lastInteraction.element)
+      : undefined;
+
+    const payload: Partial<EventPayload> = {
+      eventType: 'page_exit',
+      data: {
+        lastInteraction: lastInteractionType,
+        timeOnPage,
+        exitElement
+      }
+    };
+
+    // Use sendBeacon for reliable exit tracking
+    this.config.onEvent(payload as EventPayload);
+  };
+
+  /**
+   * Start tracking exit events
+   */
+  start(): void {
+    if (!this.config.enabled) return;
+
+    if (typeof window !== 'undefined') {
+      // Track beforeunload (most reliable)
+      window.addEventListener('beforeunload', this.trackExit);
+      this.boundHandlers.push({ event: 'beforeunload', handler: this.trackExit, target: window });
+
+      // Track unload as backup
+      window.addEventListener('unload', this.trackExit);
+      this.boundHandlers.push({ event: 'unload', handler: this.trackExit, target: window });
+
+      // Track pagehide (for mobile browsers)
+      window.addEventListener('pagehide', this.trackExit);
+      this.boundHandlers.push({ event: 'pagehide', handler: this.trackExit, target: window });
+    }
+  }
+
+  /**
+   * Stop tracking exit events
+   */
+  stop(): void {
+    this.boundHandlers.forEach(({ event, handler, target }) => {
+      target.removeEventListener(event, handler);
+    });
+    this.boundHandlers = [];
+  }
+}
+
