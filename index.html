@@ -475,11 +475,9 @@
     try {
       const module = await import('./dist/autocap.js');
       Tracker = module.default || module.Tracker;
-      console.log('Loaded ES module build');
     } catch (e) {
       // Fallback to UMD (already loaded via script tag)
       Tracker = (window.AutoCap && window.AutoCap.default) || (window.AutoCap && window.AutoCap.Tracker);
-      console.log('Using UMD build');
     }
 
     if (!Tracker) {
@@ -698,22 +696,12 @@
             document.title = `AutoCap Test - ${route}`;
             updateCurrentUrl();
             
-            // Debug: Log that pushState was called
-            console.log('SPA navigation:', route, 'Tracker active:', !!tracker, 'Current URL:', window.location.href);
-            
             // Force a poll check immediately after navigation
             // Give it a bit more time for the async setTimeout in PageTracker
             if (tracker) {
               setTimeout(() => {
                 pollEvents();
-                // Debug: Check events directly
-                const trackerEvents = tracker.getEvents();
-                console.log('Events after SPA navigation:', trackerEvents.length);
-                const pageLoadEvents = trackerEvents.filter(e => e.event_type === 'page_load');
-                console.log('Page load events:', pageLoadEvents.length, pageLoadEvents);
               }, 150);
-            } else {
-              console.warn('Tracker not started! Please click "Start Tracking" first.');
             }
           });
         });
@@ -732,7 +720,6 @@
         // Manual pushState test button
         document.getElementById('testPushStateBtn').addEventListener('click', () => {
           const testRoute = '/test-' + Date.now();
-          console.log('Manual pushState test:', testRoute);
           window.history.pushState({ route: testRoute }, '', testRoute);
           document.title = `AutoCap Test - ${testRoute}`;
           updateCurrentUrl();
@@ -740,9 +727,6 @@
           if (tracker) {
             setTimeout(() => {
               pollEvents();
-              // Also check events directly
-              const trackerEvents = tracker.getEvents();
-              console.log('Events after pushState:', trackerEvents.length, trackerEvents);
             }, 150);
           }
         });
@@ -889,13 +873,13 @@
         });
 
         document.getElementById('testClick1').addEventListener('click', () => {
-          console.log('Test click button 1 clicked');
+          // Test click button
         });
         document.getElementById('testClick2').addEventListener('click', () => {
-          console.log('Test click button 2 clicked');
+          // Test click button
         });
         document.getElementById('testClick3').addEventListener('click', () => {
-          console.log('Test click button 3 clicked');
+          // Test click button
         });
 
         document.getElementById('testForm').addEventListener('submit', (e) => {
