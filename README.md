@@ -154,23 +154,21 @@ For local development in this repository:
 
 **Note:** Using a local server (like `npx serve`) is recommended over opening the file directly (`file://`) because some features like `pushState` work better with HTTP.
 
-### Serving in Your Project
+### Serving with Docker
 
-The test harness is included in the npm package at `node_modules/autocap/index.html`. Here's the simplest way to serve it:
+The project includes a Dockerfile that uses nginx to serve the test harness. Here's how to use it:
 
-**Express.js example:**
-
-```javascript
-const express = require('express')
-const path = require('path')
-
-const app = express()
-
-// Serve the entire autocap package as static (index.html is served automatically at root)
-app.use('/', express.static(path.join(__dirname, 'node_modules/autocap')))
+**Build the Docker image:**
+```bash
+docker build -t autocap .
 ```
 
-Then access it at `http://localhost:3000/`.
+**Run the container:**
+```bash
+docker run -d -p 8080:80 --name autocap-server autocap
+```
+
+Then access it at `http://localhost:8080/`.
 
 ## Server-Side Implementation
 
