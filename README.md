@@ -100,13 +100,9 @@ interface TrackerConfig {
   // Events
   trackClicks?: boolean
   trackInputs?: boolean
-  trackScroll?: boolean
-  trackVisibility?: boolean
-  trackForms?: boolean
   
   // Throttling
   inputThrottle?: number // milliseconds
-  scrollThrottle?: number // milliseconds
   clickThrottle?: number // milliseconds
   
   // Privacy
@@ -242,7 +238,7 @@ interface EventPayload {
   timeSinceSessionStart: number
   
   // Event
-  eventType: 'click' | 'input' | 'page_load' | 'page_exit' | 'scroll' | 'visibility'
+  eventType: 'click' | 'input' | 'page_load' | 'page_exit'
   
   // Location
   url: string // Sanitized
@@ -252,10 +248,11 @@ interface EventPayload {
   // Event-specific data
   data: {
     // Click events
-    element?: {
+    clickElement?: {
       tagName: string
       id?: string // Sanitized
       className?: string // Sanitized
+      name?: string // Sanitized (name attribute)
       textLength?: number // Not content
       coordinates?: { x: number; y: number }
       linkUrl?: string // URL of clicked link (sanitized, for <a> tags only)
@@ -264,9 +261,20 @@ interface EventPayload {
     }
     
     // Input events
-    inputType?: string
-    inputLength?: number // Length only, not value
-    fieldName?: string // Sanitized
+    inputElement?: {
+      tagName: string
+      id?: string // Sanitized
+      className?: string // Sanitized
+      name?: string // Sanitized (name attribute)
+      inputType?: string
+      inputLength?: number // Length only, not value
+      fieldName?: string // Sanitized (from name or id)
+    }
+    
+    // Page events
+    loadTime?: number
+    previousUrl?: string // For SPA
+    isNewSession?: boolean // True if this is the first page load of a new session
     
     // Exit events
     lastInteraction?: string
@@ -288,8 +296,8 @@ interface EventPayload {
 
 AutoCap is designed to comply with global privacy regulations (GDPR, PIPL, CCPA):
 
-- ✅ **No Input Values** - Never stores input field values
-- ✅ **No PII** - Sanitizes URLs, field names, and element data
+- ✅ **No Input Values** - Never stores input field values, only character count
+- ✅ **No PII in Values** - Only collects metadata (length, type, field names) - never actual input values
 - ✅ **Metadata Only** - Only collects non-identifying metadata
 - ✅ **Data Localization** - Configure endpoint to store data in your preferred region
 

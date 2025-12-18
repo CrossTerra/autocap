@@ -18,16 +18,11 @@ const DEFAULT_CONFIG: Required<Omit<TrackerConfig, 'endpoint'>> & { endpoint?: s
   sessionTimeout: 30 * 60 * 1000, // 30 minutes
   trackClicks: true,
   trackInputs: true,
-  trackScroll: false,
-  trackVisibility: false,
-  trackForms: false,
   inputThrottle: 500, // ms - debounce delay (wait until user stops typing)
-  inputMinLength: 3, // minimum characters before tracking
-  scrollThrottle: 200, // ms
   clickThrottle: 0, // no throttle by default
   sanitizeUrls: true,
   excludeQueryParams: true,
-  safelist: ['input[type="password"]', 'input[type="email"]'], // Exclude sensitive fields
+  safelist: [], // No default exclusions - we track all inputs (only metadata, never values)
   maxEventsInMemory: 100,
   flushInterval: 5000, // 5 seconds
   enablePolyfills: true
@@ -66,7 +61,6 @@ export class Tracker {
     this.inputTracker = new InputTracker({
       enabled: this.config.trackInputs,
       throttle: this.config.inputThrottle,
-      minLength: this.config.inputMinLength,
       safelist: this.config.safelist,
       onEvent: (payload) => this.handleEvent(payload)
     });
@@ -85,21 +79,45 @@ export class Tracker {
   }
 
   /**
+   * Update session activity and track interactions for exit detection
+   */
+  private updateSessionActivity(partial: Partial<EventPayload>): void {
+    if (partial.eventType === 'click' || partial.eventType === 'input') {
+      this.session.updateLastActivity();
+      // Track interaction for exit detection
+      if (partial.data?.clickElement || partial.data?.inputElement) {
+        this.exitTracker.trackInteraction(partial.eventType);
+      }
+    }
+  }
+
+  /**
+   * Handle page_load specific logic (isNewSession flag)
+   */
+  private handlePageLoadData(partial: Partial<EventPayload>, data: EventPayload['data']): void {
+    if (partial.eventType === 'page_load') {
+      const isNewSession = this.session.getIsNewSession();
+      data.isNewSession = isNewSession;
+      // Mark session as established after first page_load
+      if (isNewSession) {
+        this.session.markSessionAsEstablished();
+      }
+    }
+  }
+
+  /**
    * Complete event payload with session and browser metadata
    */
   private completePayload(partial: Partial<EventPayload>): EventPayload {
     const now = Date.now();
     const sessionStart = this.session.getSessionStartTime();
     
-    // Update last activity for exit tracking
-    if (partial.eventType === 'click' || partial.eventType === 'input') {
-      this.session.updateLastActivity();
-      // Track interaction for exit detection
-      if (partial.data?.element) {
-        // Find the element (we'd need to store it, but for now just track type)
-        this.exitTracker.trackInteraction(partial.eventType);
-      }
-    }
+    // Update session activity for interactive events
+    this.updateSessionActivity(partial);
+
+    // Handle page_load specific data
+    const data = partial.data || {};
+    this.handlePageLoadData(partial, data);
 
     return {
       sessionId: this.session.getSessionId(),
@@ -110,7 +128,7 @@ export class Tracker {
       url: partial.url || this.getCurrentUrl(),
       referrer: partial.referrer || this.getReferrer(),
       pageTitle: partial.pageTitle || this.getPageTitle(),
-      data: partial.data || {},
+      data: data,
       browser: getBrowserMetadata()
     };
   }

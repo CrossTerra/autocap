@@ -13,12 +13,16 @@ export class SessionManager {
   private startTime: number;
   private lastActivity: number;
   private storage: StorageManager;
+  private isNewSession: boolean; // Track if this session was just created
 
   constructor(storageType: StorageType = 'sessionStorage') {
     this.storage = new StorageManager(storageType);
+    const existingSessionId = this.storage.getItem(SESSION_ID_KEY);
     this.sessionId = this.getOrCreateSessionId();
     this.startTime = this.getOrCreateStartTime();
     this.lastActivity = Date.now();
+    // Session is new if there was no existing session ID
+    this.isNewSession = !existingSessionId;
   }
 
   /**
@@ -99,12 +103,27 @@ export class SessionManager {
   }
 
   /**
+   * Check if this is a new session (just created)
+   */
+  getIsNewSession(): boolean {
+    return this.isNewSession;
+  }
+
+  /**
+   * Mark session as no longer new (after first page_load)
+   */
+  markSessionAsEstablished(): void {
+    this.isNewSession = false;
+  }
+
+  /**
    * Reset session (create new session ID and start time)
    */
   reset(): void {
     this.sessionId = this.generateUUID();
     this.startTime = Date.now();
     this.lastActivity = Date.now();
+    this.isNewSession = true; // Mark as new after reset
     this.storage.setItem(SESSION_ID_KEY, this.sessionId);
     this.storage.setItem(SESSION_START_KEY, this.startTime.toString());
   }

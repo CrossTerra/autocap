@@ -380,12 +380,12 @@
       <div class="test-section">
         <h3>Input Events</h3>
         <p style="font-size: 12px; color: #7f8c8d; margin-bottom: 15px;">
-          Input events only fire after typing at least <strong id="minLengthDisplay">3</strong> characters (configurable below).
+          Input events fire after debounce delay (default 500ms after typing stops).
         </p>
         <div class="form-group">
           <label>Regular Text Input:</label>
           <input type="text" id="textInput" placeholder="Type here to test input tracking">
-          <small style="color: #7f8c8d; font-size: 11px;" id="textInputHint">Type at least 3 characters to see an event</small>
+          <small style="color: #7f8c8d; font-size: 11px;" id="textInputHint">Events will fire after you stop typing</small>
         </div>
         <div class="form-group">
           <label>Textarea:</label>
@@ -400,12 +400,12 @@
           <input type="search" id="searchInput" placeholder="Search...">
         </div>
         <div class="form-group">
-          <label>Excluded Fields (Password - should not track):</label>
-          <input type="password" id="passwordInput" placeholder="Password (excluded)">
+          <label>Password Field (will track metadata, not values):</label>
+          <input type="password" id="passwordInput" placeholder="Password">
         </div>
         <div class="form-group">
-          <label>Excluded Fields (Email - should not track):</label>
-          <input type="email" id="emailInput" placeholder="Email (excluded)">
+          <label>Email Field (will track metadata, not values):</label>
+          <input type="email" id="emailInput" placeholder="Email">
         </div>
       </div>
 
@@ -441,9 +441,7 @@
           </div>
         </div>
         <div class="form-group">
-          <label>Input Min Length (characters before tracking):</label>
-          <input type="number" id="inputMinLength" value="3" min="0" max="50">
-          <small style="color: #7f8c8d; font-size: 11px;">Only track input events after this many characters are typed</small>
+          <small style="color: #7f8c8d; font-size: 11px;">Input events are tracked after 3 characters are typed (hardcoded for privacy)</small>
         </div>
         <div class="form-group">
           <label>Endpoint (optional):</label>
@@ -587,9 +585,9 @@
           }
 
           function buildClickEventData(event, displayData) {
-            if (event.data && event.data.element) {
-              const el = event.data.element;
-              displayData.element = {
+            if (event.data && event.data.clickElement) {
+              const el = event.data.clickElement;
+              displayData.clickElement = {
                 tag: el.tagName,
                 ...(el.id && { id: el.id }),
                 ...(el.className && { className: el.className }),
@@ -602,12 +600,9 @@
           }
 
           function buildInputEventData(event, displayData) {
-            if (event.data) {
-              displayData.input = {
-                type: event.data.inputType,
-                length: event.data.inputLength,
-                ...(event.data.fieldName && { field: event.data.fieldName })
-              };
+            // Input data is now in inputElement, no separate input object needed
+            if (event.data && event.data.inputElement) {
+              displayData.inputElement = event.data.inputElement;
             }
           }
 
@@ -628,14 +623,23 @@
             if (event.eventType === 'page_load' || event.eventType === 'page_exit') {
               buildPageEventData(event, displayData);
             }
-            displayData = { ...displayData, ...event.data };
-
+            
             if (event.eventType === 'click') {
               buildClickEventData(event, displayData);
             }
             if (event.eventType === 'input') {
               buildInputEventData(event, displayData);
             }
+            
+            // Merge remaining event data (excluding what we've already processed)
+            const remainingData = { ...event.data };
+            if (event.eventType === 'click' && remainingData.clickElement) {
+              delete remainingData.clickElement; // Already added by buildClickEventData
+            }
+            if (event.eventType === 'input' && remainingData.inputElement) {
+              delete remainingData.inputElement; // Already added by buildInputEventData
+            }
+            displayData = { ...displayData, ...remainingData };
 
             const dataStr = JSON.stringify(displayData, null, 2);
             const sessionInfo = buildSessionInfo(event);
@@ -799,33 +803,18 @@
         function setupInputFeedback() {
         const textInput = document.getElementById('textInput');
         const textInputHint = document.getElementById('textInputHint');
-        const minLengthInput = document.getElementById('inputMinLength');
-        const minLengthDisplay = document.getElementById('minLengthDisplay');
 
-        if (textInput && textInputHint && minLengthInput && minLengthDisplay) {
-          minLengthInput.addEventListener('input', () => {
-            const minLength = parseInt(minLengthInput.value) || 0;
-            minLengthDisplay.textContent = minLength;
-            updateInputHint(textInput.value.length, minLength);
-          });
-
+        if (textInput && textInputHint) {
           textInput.addEventListener('input', () => {
-            const minLength = parseInt(minLengthInput.value) || 0;
-            updateInputHint(textInput.value.length, minLength);
-          });
-
-          function updateInputHint(currentLength, minLength) {
-            if (currentLength === 0) {
-              textInputHint.textContent = `Type at least ${minLength} characters to see an event`;
+            const length = textInput.value.length;
+            if (length === 0) {
+              textInputHint.textContent = 'Events will fire after you stop typing (debounced)';
               textInputHint.style.color = '#7f8c8d';
-            } else if (currentLength < minLength) {
-              textInputHint.textContent = `${currentLength}/${minLength} characters (need ${minLength - currentLength} more)`;
-              textInputHint.style.color = '#f39c12';
             } else {
-              textInputHint.textContent = `${currentLength} characters - events will fire!`;
+              textInputHint.textContent = `${length} characters - event will fire after debounce`;
               textInputHint.style.color = '#2ecc71';
             }
-          }
+          });
         }
       }
 
@@ -873,7 +862,6 @@
           const config = {
             trackClicks: document.getElementById('trackClicks').checked,
             trackInputs: document.getElementById('trackInputs').checked,
-            inputMinLength: parseInt(document.getElementById('inputMinLength').value) || 3,
             endpoint: document.getElementById('endpointInput').value || undefined
           };
 

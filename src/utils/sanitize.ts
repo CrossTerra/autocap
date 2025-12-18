@@ -25,7 +25,7 @@ export function sanitizeUrl(url: string): string {
 }
 
 /**
- * Sanitize field name - only allow safe characters, exclude PII patterns
+ * Sanitize field name - only allow safe characters (no PII filtering needed since we never send values)
  */
 export function sanitizeFieldName(name: string | null | undefined): string | undefined {
   if (!name) return undefined;
@@ -33,53 +33,31 @@ export function sanitizeFieldName(name: string | null | undefined): string | und
   // Remove unsafe characters, keep only alphanumeric, underscore, hyphen
   const sanitized = name.replace(/[^a-zA-Z0-9_-]/g, '');
   
-  if (!sanitized) return undefined;
-  
-  // Don't include if looks like PII
-  const piiPatterns = /email|phone|ssn|password|credit|card|id|name|address|zip|postal/i;
-  if (piiPatterns.test(sanitized)) {
-    return undefined;
-  }
-  
-  return sanitized;
+  return sanitized || undefined;
 }
 
 /**
- * Sanitize class names - remove any that might contain PII
+ * Sanitize class names - keep all classes (no PII filtering needed since we never send values)
  */
 export function sanitizeClassName(className: string | null | undefined): string | undefined {
   if (!className) return undefined;
   
-  // Split by spaces and filter
-  const classes = className.split(/\s+/).filter(cls => {
-    // Remove empty strings
-    if (!cls) return false;
-    // Remove classes that might indicate PII
-    const piiPatterns = /email|phone|ssn|password|credit|card|id|name|address|zip|postal/i;
-    return !piiPatterns.test(cls);
-  });
+  // Remove unsafe characters, keep alphanumeric, spaces, underscore, hyphen
+  const sanitized = className.replace(/[^a-zA-Z0-9\s_-]/g, '');
   
-  return classes.length > 0 ? classes.join(' ') : undefined;
+  return sanitized.trim() || undefined;
 }
 
 /**
- * Sanitize element ID
+ * Sanitize element ID - only allow safe characters (no PII filtering needed since we never send values)
  */
 export function sanitizeElementId(id: string | null | undefined): string | undefined {
   if (!id) return undefined;
   
-  // Remove unsafe characters
+  // Remove unsafe characters, keep only alphanumeric, underscore, hyphen
   const sanitized = id.replace(/[^a-zA-Z0-9_-]/g, '');
   
-  if (!sanitized) return undefined;
-  
-  // Don't include if looks like PII
-  const piiPatterns = /email|phone|ssn|password|credit|card|id|name|address|zip|postal/i;
-  if (piiPatterns.test(sanitized)) {
-    return undefined;
-  }
-  
-  return sanitized;
+  return sanitized || undefined;
 }
 
 /**
@@ -88,5 +66,17 @@ export function sanitizeElementId(id: string | null | undefined): string | undef
 export function sanitizeReferrer(referrer: string | null | undefined): string {
   if (!referrer) return '';
   return sanitizeUrl(referrer);
+}
+
+/**
+ * Sanitize element name attribute - only allow safe characters (no PII filtering needed since we never send values)
+ */
+export function sanitizeElementName(name: string | null | undefined): string | undefined {
+  if (!name) return undefined;
+  
+  // Remove unsafe characters, keep only alphanumeric, underscore, hyphen
+  const sanitized = name.replace(/[^a-zA-Z0-9_-]/g, '');
+  
+  return sanitized || undefined;
 }
 

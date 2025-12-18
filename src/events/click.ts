@@ -3,7 +3,7 @@
  */
 
 import { EventPayload } from '../types';
-import { sanitizeElementId, sanitizeClassName, sanitizeUrl } from '../utils/sanitize';
+import { sanitizeElementId, sanitizeClassName, sanitizeUrl, sanitizeElementName } from '../utils/sanitize';
 import { throttle } from '../utils/throttle';
 
 export interface ClickTrackerConfig {
@@ -70,7 +70,7 @@ export class ClickTracker {
   /**
    * Extract link metadata
    */
-  private extractLinkMetadata(element: HTMLAnchorElement, metadata: NonNullable<EventPayload['data']['element']>): void {
+  private extractLinkMetadata(element: HTMLAnchorElement, metadata: NonNullable<EventPayload['data']['clickElement']>): void {
     const href = element.href || element.getAttribute('href');
     if (href) {
       metadata.linkUrl = sanitizeUrl(href);
@@ -85,7 +85,7 @@ export class ClickTracker {
   /**
    * Extract button metadata
    */
-  private extractButtonMetadata(element: Element, metadata: NonNullable<EventPayload['data']['element']>): void {
+  private extractButtonMetadata(element: Element, metadata: NonNullable<EventPayload['data']['clickElement']>): void {
     const tagName = element.tagName.toLowerCase();
     
     if (tagName === 'button') {
@@ -105,22 +105,49 @@ export class ClickTracker {
   }
 
   /**
+   * Find parent element that is an <a> or <button> tag
+   */
+  private findParentLinkOrButton(element: Element | null): Element | null {
+    if (!element) return null;
+    
+    let current: Element | null = element;
+    const maxDepth = 10; // Prevent infinite loops
+    let depth = 0;
+    
+    while (current && depth < maxDepth) {
+      const tagName = current.tagName.toLowerCase();
+      if (tagName === 'a' || tagName === 'button') {
+        return current;
+      }
+      current = current.parentElement;
+      depth++;
+    }
+    
+    return null;
+  }
+
+  /**
    * Extract element metadata (no PII)
    */
-  private extractElementMetadata(element: Element, event: MouseEvent | TouchEvent): EventPayload['data']['element'] {
+  private extractElementMetadata(element: Element, event: MouseEvent | TouchEvent): EventPayload['data']['clickElement'] {
     const tagName = element.tagName.toLowerCase();
-    const id = sanitizeElementId((element as HTMLElement).id);
-    const className = sanitizeClassName((element as HTMLElement).className);
+    const htmlElement = element as HTMLElement;
+    const id = sanitizeElementId(htmlElement.id);
+    const className = sanitizeClassName(htmlElement.className);
+    const name = sanitizeElementName(htmlElement.getAttribute('name') || htmlElement.getAttribute('data-name'));
     const textLength = element.textContent ? element.textContent.length : 0;
     const coordinates = this.getEventCoordinates(event);
 
-    const metadata: EventPayload['data']['element'] = {
+    const metadata: EventPayload['data']['clickElement'] = {
       tagName,
-      id,
-      className,
       textLength,
       coordinates
     };
+
+    // Always include id, className, and name if they exist (after sanitization)
+    if (id) metadata.id = id;
+    if (className) metadata.className = className;
+    if (name) metadata.name = name;
 
     if (tagName === 'a' && element instanceof HTMLAnchorElement) {
       this.extractLinkMetadata(element, metadata);
@@ -139,11 +166,18 @@ export class ClickTracker {
   private handleClick = (event: MouseEvent | TouchEvent): void => {
     if (!this.config.enabled) return;
 
-    const target = event.target as Element;
+    let target = event.target as Element;
     if (!target || !target.tagName) return;
 
-    // Check safelist
+    // Check safelist on the original target
     if (this.shouldExclude(target)) return;
+
+    // Check if any parent element is an <a> or <button> tag
+    const parentLinkOrButton = this.findParentLinkOrButton(target);
+    if (parentLinkOrButton) {
+      // Use the parent element instead
+      target = parentLinkOrButton;
+    }
 
     const elementData = this.extractElementMetadata(target, event);
     
@@ -151,7 +185,7 @@ export class ClickTracker {
     const payload: Partial<EventPayload> = {
       eventType: event.type === 'touchstart' ? 'click' : 'click', // Both are clicks
       data: {
-        element: elementData
+        clickElement: elementData
       }
     };
 

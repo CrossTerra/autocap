@@ -10,14 +10,9 @@ export interface TrackerConfig {
   // Events
   trackClicks?: boolean;
   trackInputs?: boolean;
-  trackScroll?: boolean;
-  trackVisibility?: boolean;
-  trackForms?: boolean;
   
   // Throttling
   inputThrottle?: number; // milliseconds
-  inputMinLength?: number; // minimum characters before tracking input events
-  scrollThrottle?: number; // milliseconds
   clickThrottle?: number; // milliseconds
   
   // Privacy
@@ -42,7 +37,7 @@ export interface EventPayload {
   timeSinceSessionStart: number;
   
   // Event
-  eventType: 'click' | 'input' | 'page_load' | 'page_exit' | 'scroll' | 'visibility' | 'form_submit' | 'form_abandon';
+  eventType: 'click' | 'input' | 'page_load' | 'page_exit';
   
   // Location
   url: string; // Sanitized
@@ -52,10 +47,11 @@ export interface EventPayload {
   // Event-specific data
   data: {
     // Click events
-    element?: {
+    clickElement?: {
       tagName: string;
       id?: string; // Sanitized
       className?: string; // Sanitized
+      name?: string; // Sanitized (name attribute)
       textLength?: number; // Not content
       coordinates?: { x: number; y: number };
       linkUrl?: string; // URL of clicked link (sanitized)
@@ -64,13 +60,20 @@ export interface EventPayload {
     };
     
     // Input events
-    inputType?: string;
-    inputLength?: number;
-    fieldName?: string; // Sanitized
+    inputElement?: {
+      tagName: string;
+      id?: string; // Sanitized
+      className?: string; // Sanitized
+      name?: string; // Sanitized (name attribute)
+      inputType?: string;
+      inputLength?: number;
+      fieldName?: string; // Sanitized (from name or id)
+    };
     
     // Page events
     loadTime?: number;
     previousUrl?: string; // For SPA
+    isNewSession?: boolean; // True if this is the first page load of a new session
     
     // Exit events
     lastInteraction?: string;
@@ -80,14 +83,6 @@ export interface EventPayload {
       id?: string;
       className?: string;
     };
-    
-    // Scroll events
-    scrollDepth?: number;
-    scrollDirection?: 'up' | 'down';
-    
-    // Visibility events
-    visibilityState?: 'visible' | 'hidden';
-    timeInBackground?: number;
   };
   
   // Browser metadata (non-PII)

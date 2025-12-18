@@ -3,13 +3,12 @@
  */
 
 import { EventPayload } from '../types';
-import { sanitizeFieldName } from '../utils/sanitize';
+import { sanitizeFieldName, sanitizeElementId, sanitizeClassName, sanitizeElementName } from '../utils/sanitize';
 import { debounce } from '../utils/throttle';
 
 export interface InputTrackerConfig {
   enabled: boolean;
   throttle: number;
-  minLength?: number; // minimum characters before tracking
   safelist: string[];
   onEvent: (payload: EventPayload) => void;
 }
@@ -44,34 +43,72 @@ export class InputTracker {
   }
 
   /**
-   * Handle input event (privacy-safe: never store values)
+   * Extract element metadata from input element
+   */
+  private extractElementMetadata(target: HTMLInputElement | HTMLTextAreaElement): {
+    tagName: string;
+    id?: string;
+    className?: string;
+    name?: string;
+  } {
+    const tagName = target.tagName.toLowerCase();
+    const elementId = sanitizeElementId(target.id);
+    const elementClassName = sanitizeClassName(target.className);
+    const elementName = sanitizeElementName(target.name);
+
+    return {
+      tagName,
+      ...(elementId && { id: elementId }),
+      ...(elementClassName && { className: elementClassName }),
+      ...(elementName && { name: elementName })
+    };
+  }
+
+  /**
+   * Check if element is an actual input/textarea element
+   */
+  private isInputElement(element: Element | null): element is HTMLInputElement | HTMLTextAreaElement {
+    if (!element) return false;
+    const tagName = element.tagName.toLowerCase();
+    return tagName === 'input' || tagName === 'textarea';
+  }
+
+  /**
+   * Build input element payload with all metadata
+   */
+  private buildInputElementPayload(target: HTMLInputElement | HTMLTextAreaElement): EventPayload['data']['inputElement'] {
+    const inputLength = target.value ? target.value.length : 0;
+    const inputType = target.type || 'text';
+    const fieldName = sanitizeFieldName(target.name || target.id);
+    const elementMetadata = this.extractElementMetadata(target);
+    
+    return {
+      tagName: elementMetadata.tagName,
+      ...(elementMetadata.id && { id: elementMetadata.id }),
+      ...(elementMetadata.className && { className: elementMetadata.className }),
+      ...(elementMetadata.name && { name: elementMetadata.name }),
+      inputType,
+      inputLength,
+      ...(fieldName && { fieldName })
+    };
+  }
+
+  /**
+   * Handle input event (privacy-safe: never store values, only metadata)
    */
   private handleInput = (event: Event): void => {
     if (!this.config.enabled) return;
 
     const target = event.target as HTMLInputElement | HTMLTextAreaElement;
-    if (!target) return;
+    if (!target || !this.isInputElement(target)) return;
 
-    // Check safelist
-    if (this.shouldExclude(target)) return;
-
-    // Never access or store the value - only get length
-    const inputLength = target.value ? target.value.length : 0;
-    
-    // Only track if minimum length threshold is met
-    const minLength = this.config.minLength || 0;
-    if (inputLength < minLength) return;
-
-    const inputType = target.type || 'text';
-    const fieldName = sanitizeFieldName(target.name || target.id);
+    const inputElement = this.buildInputElementPayload(target);
 
     // Create payload (will be completed by main tracker)
     const payload: Partial<EventPayload> = {
       eventType: 'input',
       data: {
-        inputType,
-        inputLength,
-        fieldName
+        inputElement
       }
     };
 
@@ -94,24 +131,11 @@ export class InputTracker {
     this.debouncedHandler = debounce(this.handleInput, this.config.throttle) as (event: Event) => void;
 
     if (typeof document !== 'undefined') {
-      // Track input events (typing)
+      // Track input events (typing only)
       document.addEventListener('input', this.debouncedHandler);
       
-      // Track focus/blur for field interaction
-      const focusHandler = (e: Event) => {
-        this.handleInput(e);
-      };
-      const blurHandler = (e: Event) => {
-        this.handleInput(e);
-      };
-      
-      document.addEventListener('focus', focusHandler, true);
-      document.addEventListener('blur', blurHandler, true);
-      
       this.boundHandlers.push(
-        { event: 'input', handler: this.debouncedHandler, target: document },
-        { event: 'focus', handler: focusHandler, target: document },
-        { event: 'blur', handler: blurHandler, target: document }
+        { event: 'input', handler: this.debouncedHandler, target: document }
       );
     }
   }
