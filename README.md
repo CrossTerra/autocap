@@ -341,7 +341,7 @@ interface EventPayload {
 
 **Stable Page Identity**: `page_id` is derived from URL path (e.g., `/products/123` → `products`) to provide a stable identifier that doesn't change with A/B tests or dynamic content.
 
-### Example Event
+### Example Click Event
 
 ```json
 {
@@ -363,6 +363,36 @@ interface EventPayload {
   "element_text_len": 12,
   "click_x": 450,
   "click_y": 320,
+  "ua_hash": "xxh3:a1b2c3d4",
+  "viewport_w": 1707,
+  "viewport_h": 620,
+  "timezone": "America/Los_Angeles"
+}
+```
+
+### Example Input Event
+
+```json
+{
+  "event_id": "7a8b9c0d-1e2f-3a4b-5c6d-7e8f9a0b1c2d",
+  "event_type": "input",
+  "session_id": "789d453b-9e91-4628-98d1-6663fccadbb3",
+  "session_start_ts": 1766084562000,
+  "ts": 1766084563450,
+  "ts_iso": "2025-12-18T10:29:23.450Z",
+  "elapsed_ms": 1450,
+  "url_host": "localhost:3000",
+  "url_path": "/contact",
+  "referrer_host": "",
+  "page_title": "Contact Us",
+  "page_id": "contact",
+  "element_tag": "input",
+  "element_id": "email",
+  "element_class": "form-control",
+  "element_name": "email",
+  "input_type": "email",
+  "field_name": "email",
+  "input_length": 24,
   "ua_hash": "xxh3:a1b2c3d4",
   "viewport_w": 1707,
   "viewport_h": 620,
