@@ -3,7 +3,7 @@
  * Focused on exit point analysis with high-granularity input/click tracking
  */
 
-import { TrackerConfig, EventPayload } from './types';
+import { TrackerConfig, EventPayload, EventType } from './types';
 import { SessionManager } from './session';
 import { ClickTracker } from './events/click';
 import { InputTracker } from './events/input';
@@ -96,7 +96,7 @@ export class Tracker {
   }
 
   /**
-   * Handle page_load specific logic (isNewSession flag and session_start event)
+   * Handle page_load specific logic (session_start event emission)
    */
   private handlePageLoadData(partial: Partial<EventPayload>): void {
     if (partial.event_type === 'page_load') {
@@ -139,7 +139,6 @@ export class Tracker {
       referrer_path: referrerParsed.path,
       page_title: this.getPageTitle(),
       page_id: derivePageId(urlParsed.path),
-      is_new_session: true,
       browser: browserMetadata,
       data: {},
       ...this.getAnalyticsFields()
@@ -162,71 +161,9 @@ export class Tracker {
   }
 
   /**
-   * Complete event payload with session and browser metadata
+   * Add promoted element fields from partial to payload
    */
-  private completePayload(partial: Partial<EventPayload>): EventPayload {
-    const now = Date.now();
-    const sessionStart = this.session.getSessionStartTime();
-    const elapsed = now - sessionStart;
-    
-    // Update session activity for interactive events
-    this.updateSessionActivity(partial);
-
-    // Handle page_load specific data (including session_start emission)
-    const data = partial.data || {};
-    this.handlePageLoadData(partial);
-
-    // Parse URLs
-    const url = partial.url || this.getCurrentUrl();
-    const urlParsed = parseUrl(url);
-    // Get referrer (page tracker may have set it, but we'll use getReferrer for consistency)
-    const referrerStr = this.getReferrer();
-    const referrerParsed = parseReferrer(referrerStr);
-
-    // Get browser metadata
-    const browserMetadata = getBrowserMetadata();
-    const uaHash = hashUserAgent(browserMetadata.userAgent);
-
-    // Build base payload
-    const payload: EventPayload = {
-      event_id: generateUUID(),
-      event_type: partial.event_type || 'click',
-      session_id: this.session.getSessionId(),
-      session_start_ts: sessionStart,
-      ts: now,
-      ts_iso: new Date(now).toISOString(),
-      elapsed_ms: elapsed,
-      url_host: urlParsed.host,
-      url_path: urlParsed.path,
-      referrer_host: referrerParsed.host,
-      page_title: partial.page_title || this.getPageTitle(),
-      page_id: derivePageId(urlParsed.path),
-      data: data || {},
-      ...this.getAnalyticsFields()
-    };
-
-    // Add optional URL (raw)
-    if (urlParsed.raw) {
-      payload.url = urlParsed.raw;
-    }
-
-    // Add optional referrer_path
-    if (referrerParsed.path) {
-      payload.referrer_path = referrerParsed.path;
-    }
-
-    // Add prev_url_path if present in partial (not in data)
-    if (partial.prev_url_path) {
-      const prevParsed = parseUrl(partial.prev_url_path);
-      payload.prev_url_path = prevParsed.path;
-    }
-
-    // Add is_new_session for page_load events
-    if (partial.event_type === 'page_load' && partial.is_new_session !== undefined) {
-      payload.is_new_session = partial.is_new_session;
-    }
-
-    // Add promoted element fields from partial
+  private addElementFields(payload: EventPayload, partial: Partial<EventPayload>): void {
     if (partial.element_tag) payload.element_tag = partial.element_tag;
     if (partial.element_id) payload.element_id = partial.element_id;
     if (partial.element_class) payload.element_class = partial.element_class;
@@ -235,15 +172,61 @@ export class Tracker {
     if (partial.input_type) payload.input_type = partial.input_type;
     if (partial.field_name) payload.field_name = partial.field_name;
     if (partial.input_length !== undefined) payload.input_length = partial.input_length;
+  }
 
-    // Add minimal browser metadata (not session_start events)
-    if (partial.event_type !== 'session_start') {
-      payload.ua_hash = uaHash;
-      payload.viewport_w = browserMetadata.viewport.width;
-      payload.viewport_h = browserMetadata.viewport.height;
-      payload.timezone = browserMetadata.timezone;
-      // ua_browser, ua_os, ua_device can be added later via parsing
+  /**
+   * Add minimal browser metadata to payload (not for session_start events)
+   */
+  private addBrowserMetadata(payload: EventPayload, eventType: EventType | undefined): void {
+    if (eventType === 'session_start') return;
+    const browserMetadata = getBrowserMetadata();
+    payload.ua_hash = hashUserAgent(browserMetadata.userAgent);
+    payload.viewport_w = browserMetadata.viewport.width;
+    payload.viewport_h = browserMetadata.viewport.height;
+    payload.timezone = browserMetadata.timezone;
+  }
+
+  /**
+   * Complete event payload with session and browser metadata
+   */
+  private completePayload(partial: Partial<EventPayload>): EventPayload {
+    const now = Date.now();
+    const sessionStart = this.session.getSessionStartTime();
+    
+    this.updateSessionActivity(partial);
+    this.handlePageLoadData(partial);
+
+    // Parse URLs first for required fields
+    const url = partial.url || this.getCurrentUrl();
+    const urlParsed = parseUrl(url);
+    const referrerParsed = parseReferrer(this.getReferrer());
+
+    const payload: EventPayload = {
+      event_id: generateUUID(),
+      event_type: partial.event_type || 'click',
+      session_id: this.session.getSessionId(),
+      session_start_ts: sessionStart,
+      ts: now,
+      ts_iso: new Date(now).toISOString(),
+      elapsed_ms: now - sessionStart,
+      url_host: urlParsed.host,
+      url_path: urlParsed.path,
+      referrer_host: referrerParsed.host,
+      page_title: partial.page_title || this.getPageTitle(),
+      page_id: derivePageId(urlParsed.path),
+      data: partial.data || {},
+      ...this.getAnalyticsFields()
+    };
+
+    // Add optional URL fields
+    if (urlParsed.raw) payload.url = urlParsed.raw;
+    if (referrerParsed.path) payload.referrer_path = referrerParsed.path;
+    if (partial.prev_url_path) {
+      payload.prev_url_path = parseUrl(partial.prev_url_path).path;
     }
+
+    this.addElementFields(payload, partial);
+    this.addBrowserMetadata(payload, partial.event_type);
 
     return payload;
   }
@@ -278,7 +261,13 @@ export class Tracker {
    * Handle event - complete payload and queue/store
    */
   private handleEvent(partial: Partial<EventPayload>): void {
-    const payload = this.completePayload(partial);
+    // Check if payload is already complete (e.g., session_start from emitSessionStartEvent)
+    // A complete payload has event_id, session_id, and for session_start events, the browser field
+    const isComplete = partial.event_id && 
+                       partial.session_id && 
+                       (partial.event_type !== 'session_start' || partial.browser !== undefined);
+    
+    const payload = isComplete ? (partial as EventPayload) : this.completePayload(partial);
 
     // Add to queue
     this.eventQueue.push(payload);

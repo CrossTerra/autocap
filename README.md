@@ -262,9 +262,6 @@ interface EventPayload {
   page_title: string
   page_id?: string // stable page identity derived from path (e.g., "products" from "/products")
   
-  // Session metadata
-  is_new_session?: boolean // True if this is the first page load of a new session
-  
   // Element dimensions (promoted from data for click/input events)
   element_tag?: string // tagName for click/input elements
   element_id?: string // id for click/input elements
@@ -380,7 +377,6 @@ interface EventPayload {
   "referrer_host": "",
   "page_title": "AutoCap Test",
   "page_id": "home",
-  "is_new_session": true,
   "browser": {
     "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)...",
     "viewport": { "width": 1707, "height": 620 },

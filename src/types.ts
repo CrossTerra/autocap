@@ -59,9 +59,6 @@ export interface EventPayload {
   page_title: string;
   page_id?: string; // stable page identity derived from path
   
-  // Session metadata
-  is_new_session?: boolean; // True if this is the first page load of a new session
-  
   // Element dimensions (promoted from data for click/input events)
   element_tag?: string; // tagName for click/input elements
   element_id?: string; // id for click/input elements

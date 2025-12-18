@@ -69,6 +69,66 @@ export class ClickTracker {
   }
 
   /**
+   * Extract top-level element fields
+   */
+  private extractTopLevelFields(element: Element): Partial<EventPayload> {
+    const tagName = element.tagName.toLowerCase();
+    const htmlElement = element as HTMLElement;
+    const textLength = element.textContent ? element.textContent.length : 0;
+    
+    const topLevel: Partial<EventPayload> = {
+      element_tag: tagName,
+      element_text_len: textLength
+    };
+    
+    const id = sanitizeElementId(htmlElement.id);
+    const className = sanitizeClassName(htmlElement.className);
+    const name = sanitizeElementName(htmlElement.getAttribute('name') || htmlElement.getAttribute('data-name'));
+    
+    if (id) topLevel.element_id = id;
+    if (className) topLevel.element_class = className;
+    if (name) topLevel.element_name = name;
+    
+    return topLevel;
+  }
+
+  /**
+   * Extract link metadata for anchor elements
+   */
+  private extractLinkMetadata(element: HTMLAnchorElement, data: EventPayload['data']): void {
+    const href = element.href || element.getAttribute('href');
+    if (href) {
+      data.link_url = sanitizeUrl(href);
+    }
+    const textContent = element.textContent ? element.textContent.trim() : null;
+    if (textContent) {
+      data.link_text = this.truncateText(textContent, 200);
+    }
+  }
+
+  /**
+   * Extract button metadata for button/input elements
+   */
+  private extractButtonMetadata(element: Element, data: EventPayload['data']): void {
+    const tagName = element.tagName.toLowerCase();
+    
+    if (tagName === 'button') {
+      const textContent = element.textContent ? element.textContent.trim() : null;
+      if (textContent) {
+        data.button_text = this.truncateText(textContent, 200);
+      }
+    } else if (tagName === 'input') {
+      const inputElement = element as HTMLInputElement;
+      if (inputElement.type === 'button' || inputElement.type === 'submit') {
+        const textContent = inputElement.value ? inputElement.value.trim() : null;
+        if (textContent) {
+          data.button_text = this.truncateText(textContent, 200);
+        }
+      }
+    }
+  }
+
+  /**
    * Extract element metadata (no PII)
    * Returns both top-level fields and data fields
    */
@@ -77,55 +137,18 @@ export class ClickTracker {
     data: EventPayload['data'];
   } {
     const tagName = element.tagName.toLowerCase();
-    const htmlElement = element as HTMLElement;
-    const id = sanitizeElementId(htmlElement.id);
-    const className = sanitizeClassName(htmlElement.className);
-    const name = sanitizeElementName(htmlElement.getAttribute('name') || htmlElement.getAttribute('data-name'));
-    const textLength = element.textContent ? element.textContent.length : 0;
+    const topLevel = this.extractTopLevelFields(element);
     const coordinates = this.getEventCoordinates(event);
 
-    // Top-level fields (promoted dimensions)
-    const topLevel: Partial<EventPayload> = {
-      element_tag: tagName,
-      element_text_len: textLength
-    };
-    if (id) topLevel.element_id = id;
-    if (className) topLevel.element_class = className;
-    if (name) topLevel.element_name = name;
-
-    // Data fields (rare/extras)
     const data: EventPayload['data'] = {};
     if (coordinates) {
       data.coordinates = coordinates;
     }
 
-    // Link/button metadata
     if (tagName === 'a' && element instanceof HTMLAnchorElement) {
-      const href = element.href || element.getAttribute('href');
-      if (href) {
-        data.link_url = sanitizeUrl(href);
-      }
-      const textContent = element.textContent ? element.textContent.trim() : null;
-      if (textContent) {
-        data.link_text = this.truncateText(textContent, 200);
-      }
-    }
-
-    if (tagName === 'button' || tagName === 'input') {
-      if (tagName === 'button') {
-        const textContent = element.textContent ? element.textContent.trim() : null;
-        if (textContent) {
-          data.button_text = this.truncateText(textContent, 200);
-        }
-      } else if (tagName === 'input') {
-        const inputElement = element as HTMLInputElement;
-        if (inputElement.type === 'button' || inputElement.type === 'submit') {
-          const textContent = inputElement.value ? inputElement.value.trim() : null;
-          if (textContent) {
-            data.button_text = this.truncateText(textContent, 200);
-          }
-        }
-      }
+      this.extractLinkMetadata(element, data);
+    } else if (tagName === 'button' || tagName === 'input') {
+      this.extractButtonMetadata(element, data);
     }
 
     return { topLevel, data };
