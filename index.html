@@ -336,6 +336,7 @@
         <button class="secondary" id="stopBtn">Stop Tracking</button>
         <button class="danger" id="clearBtn">Clear Events</button>
         <button class="success" id="exportBtn">Export Events</button>
+        <button class="secondary" id="clearSessionBtn" style="background: #e67e22;">Clear Session</button>
       </div>
 
       <!-- Click Testing -->
@@ -498,7 +499,7 @@
       let events = [];
 
       // Get DOM elements
-      function getDOMElements() {
+      function           getDOMElements() {
         return {
           statusEl: document.getElementById('status'),
           sessionIdEl: document.getElementById('sessionId'),
@@ -509,6 +510,7 @@
           stopBtn: document.getElementById('stopBtn'),
           clearBtn: document.getElementById('clearBtn'),
           exportBtn: document.getElementById('exportBtn'),
+          clearSessionBtn: document.getElementById('clearSessionBtn'),
           clickCountEl: document.getElementById('clickCount'),
           inputCountEl: document.getElementById('inputCount'),
           pageLoadCountEl: document.getElementById('pageLoadCount'),
@@ -526,6 +528,7 @@
       const stopBtn = el.stopBtn;
       const clearBtn = el.clearBtn;
       const exportBtn = el.exportBtn;
+      const clearSessionBtn = el.clearSessionBtn;
       const clickCountEl = el.clickCountEl;
       const inputCountEl = el.inputCountEl;
       const pageLoadCountEl = el.pageLoadCountEl;
@@ -649,7 +652,7 @@
           }
         }
 
-        return { updateStatus, updateSessionInfo, addEvent, pollEvents, updateCurrentUrl };
+        return { updateStatus, updateSessionInfo, addEvent, pollEvents, updateCurrentUrl, updateEventDisplay, updateStats, updateEventCount };
       }
 
       const helpers = setupHelpers();
@@ -658,6 +661,9 @@
       const addEvent = helpers.addEvent;
       const pollEvents = helpers.pollEvents;
       const updateCurrentUrl = helpers.updateCurrentUrl;
+      const updateEventDisplay = helpers.updateEventDisplay;
+      const updateStats = helpers.updateStats;
+      const updateEventCount = helpers.updateEventCount;
 
       // Setup all features
       function setupFeatures() {
@@ -872,6 +878,14 @@
           a.download = `autocap-events-${Date.now()}.json`;
           a.click();
           URL.revokeObjectURL(url);
+        });
+
+        clearSessionBtn.addEventListener('click', () => {
+          if (typeof sessionStorage !== 'undefined') {
+            sessionStorage.removeItem('autocap_session_id');
+            sessionStorage.removeItem('autocap_session_start');
+            alert('Session cleared! Click "Start Tracking" again to create a new session and see the session_start event.');
+          }
         });
 
         document.getElementById('testClick1').addEventListener('click', () => {

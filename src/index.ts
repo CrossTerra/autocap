@@ -101,10 +101,11 @@ export class Tracker {
   private handlePageLoadData(partial: Partial<EventPayload>): void {
     if (partial.event_type === 'page_load') {
       const isNewSession = this.session.getIsNewSession();
-      // Mark session as established after first page_load
+      // Emit session_start event on first page_load if this is a new session
       if (isNewSession) {
         this.session.markSessionAsEstablished();
         // Emit session_start event with full browser metadata
+        // Emit synchronously so it's queued before the page_load event
         this.emitSessionStartEvent();
       }
     }
