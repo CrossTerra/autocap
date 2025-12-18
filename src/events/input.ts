@@ -35,7 +35,7 @@ export class InputTracker {
         if (element.matches && element.matches(selector)) {
           return true;
         }
-      } catch {
+      } catch (_error) {
         // Invalid selector, skip
       }
     }

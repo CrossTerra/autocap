@@ -15,8 +15,8 @@ export interface PageTrackerConfig {
 export class PageTracker {
   private config: PageTrackerConfig;
   private boundHandlers: Array<{ event: string; handler: EventListener; target: EventTarget }> = [];
-  private previousUrl: string = '';
-  private loadStartTime: number = 0;
+  private previousUrl = '';
+  private loadStartTime = 0;
 
   constructor(config: PageTrackerConfig) {
     this.config = config;
@@ -109,21 +109,25 @@ export class PageTracker {
     window.addEventListener('popstate', this.trackPageChange);
     this.boundHandlers.push({ event: 'popstate', handler: this.trackPageChange, target: window });
 
-    // Monkey-patch pushState
+    // Monkey-patch pushState using arrow function to preserve context
     const originalPushState = history.pushState;
-    const self = this;
-    history.pushState = function(this: History, state: any, title: string, url?: string | URL | null) {
-      originalPushState.call(this, state, title, url);
+    const trackPageChange = this.trackPageChange.bind(this);
+    history.pushState = ((state: unknown, title: string, url?: string | URL | null) => {
+      originalPushState.call(history, state, title, url);
       // Small delay to ensure URL is updated
-      setTimeout(() => self.trackPageChange(), 0);
-    };
+      setTimeout(() => {
+        trackPageChange();
+      }, 0);
+    }) as typeof history.pushState;
 
-    // Monkey-patch replaceState
+    // Monkey-patch replaceState using arrow function to preserve context
     const originalReplaceState = history.replaceState;
-    history.replaceState = function(this: History, state: any, title: string, url?: string | URL | null) {
-      originalReplaceState.call(this, state, title, url);
-      setTimeout(() => self.trackPageChange(), 0);
-    };
+    history.replaceState = ((state: unknown, title: string, url?: string | URL | null) => {
+      originalReplaceState.call(history, state, title, url);
+      setTimeout(() => {
+        trackPageChange();
+      }, 0);
+    }) as typeof history.replaceState;
 
     // Track hash changes
     window.addEventListener('hashchange', this.trackPageChange);

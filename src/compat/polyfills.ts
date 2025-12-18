@@ -8,8 +8,8 @@
 export function polyfillMatches(): void {
   if (!Element.prototype.matches) {
     Element.prototype.matches = 
-      (Element.prototype as any).msMatchesSelector ||
-      (Element.prototype as any).webkitMatchesSelector ||
+      (Element.prototype as unknown as Record<string, unknown>).msMatchesSelector as ((selector: string) => boolean) ||
+      (Element.prototype as unknown as Record<string, unknown>).webkitMatchesSelector as ((selector: string) => boolean) ||
       function(this: Element, selector: string): boolean {
         const doc = this.ownerDocument || (typeof document !== 'undefined' ? document : null);
         if (!doc) return false;
@@ -50,7 +50,7 @@ export function isLocalStorageAvailable(): boolean {
     window.localStorage.setItem(test, test);
     window.localStorage.removeItem(test);
     return true;
-  } catch {
+  } catch (_error) {
     return false;
   }
 }
@@ -68,7 +68,7 @@ export function isSessionStorageAvailable(): boolean {
     window.sessionStorage.setItem(test, test);
     window.sessionStorage.removeItem(test);
     return true;
-  } catch {
+  } catch (_error) {
     return false;
   }
 }
@@ -86,7 +86,7 @@ export function isTouchDevice(): boolean {
 /**
  * Initialize polyfills if enabled
  */
-export function initializePolyfills(enable: boolean = false): void {
+export function initializePolyfills(enable = false): void {
   if (!enable) return;
   
   if (typeof window !== 'undefined' && typeof document !== 'undefined') {

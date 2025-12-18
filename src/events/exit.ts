@@ -14,7 +14,7 @@ export class ExitTracker {
   private config: ExitTrackerConfig;
   private boundHandlers: Array<{ event: string; handler: EventListener; target: EventTarget }> = [];
   private lastInteraction: { type: string; element?: Element; timestamp: number } | null = null;
-  private pageStartTime: number = 0;
+  private pageStartTime = 0;
 
   constructor(config: ExitTrackerConfig) {
     this.config = config;
@@ -50,12 +50,13 @@ export class ExitTracker {
   /**
    * Track exit event
    */
-  private trackExit = (event: BeforeUnloadEvent | Event): void => {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  private trackExit = (_event: BeforeUnloadEvent | Event): void => {
     if (!this.config.enabled) return;
 
     const timeOnPage = Date.now() - this.pageStartTime;
-    const lastInteractionType = this.lastInteraction?.type || 'unknown';
-    const exitElement = this.lastInteraction?.element 
+    const lastInteractionType = this.lastInteraction ? this.lastInteraction.type : 'unknown';
+    const exitElement = this.lastInteraction && this.lastInteraction.element
       ? this.extractExitElement(this.lastInteraction.element)
       : undefined;
 

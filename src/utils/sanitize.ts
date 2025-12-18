@@ -15,7 +15,7 @@ export function sanitizeUrl(url: string): string {
       // Return only origin + pathname, no query or hash
       return urlObj.origin + urlObj.pathname;
     }
-  } catch {
+  } catch (_error) {
     // Fallback: remove query string and hash manually
     return url.split('?')[0].split('#')[0];
   }

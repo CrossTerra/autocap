@@ -475,7 +475,7 @@
       console.log('Loaded ES module build');
     } catch (e) {
       // Fallback to UMD (already loaded via script tag)
-      Tracker = window.AutoCap?.default || window.AutoCap?.Tracker;
+      Tracker = (window.AutoCap && window.AutoCap.default) || (window.AutoCap && window.AutoCap.Tracker);
       console.log('Using UMD build');
     }
 
@@ -495,193 +495,214 @@
       let tracker = null;
       let events = [];
 
-      // DOM elements
-      const statusEl = document.getElementById('status');
-      const sessionIdEl = document.getElementById('sessionId');
-      const sessionStartEl = document.getElementById('sessionStart');
-      const eventCountEl = document.getElementById('eventCount');
-      const eventsListEl = document.getElementById('eventsList');
-      const startBtn = document.getElementById('startBtn');
-      const stopBtn = document.getElementById('stopBtn');
-      const clearBtn = document.getElementById('clearBtn');
-      const exportBtn = document.getElementById('exportBtn');
-      const clickCountEl = document.getElementById('clickCount');
-      const inputCountEl = document.getElementById('inputCount');
-      const pageLoadCountEl = document.getElementById('pageLoadCount');
-      const exitCountEl = document.getElementById('exitCount');
-
-      // Update UI
-      function updateStatus(active) {
-        statusEl.textContent = active ? 'active' : 'inactive';
-        statusEl.className = 'status ' + (active ? 'active' : 'inactive');
-        startBtn.disabled = active;
-        stopBtn.disabled = !active;
-      }
-
-      function updateSessionInfo() {
-        if (tracker) {
-          sessionIdEl.textContent = tracker.getSessionId();
-          const startTime = new Date(Date.now() - (Date.now() % 86400000)); // Approximate
-          sessionStartEl.textContent = startTime.toLocaleTimeString();
-        }
-      }
-
-      function addEvent(event) {
-        events.push(event);
-        updateEventDisplay();
-        updateStats();
-        updateEventCount();
-      }
-
-      function updateEventCount() {
-        eventCountEl.textContent = events.length;
-      }
-
-      function updateStats() {
-        const stats = {
-          click: 0,
-          input: 0,
-          page_load: 0,
-          page_exit: 0
+      // Get DOM elements
+      function getDOMElements() {
+        return {
+          statusEl: document.getElementById('status'),
+          sessionIdEl: document.getElementById('sessionId'),
+          sessionStartEl: document.getElementById('sessionStart'),
+          eventCountEl: document.getElementById('eventCount'),
+          eventsListEl: document.getElementById('eventsList'),
+          startBtn: document.getElementById('startBtn'),
+          stopBtn: document.getElementById('stopBtn'),
+          clearBtn: document.getElementById('clearBtn'),
+          exportBtn: document.getElementById('exportBtn'),
+          clickCountEl: document.getElementById('clickCount'),
+          inputCountEl: document.getElementById('inputCount'),
+          pageLoadCountEl: document.getElementById('pageLoadCount'),
+          exitCountEl: document.getElementById('exitCount')
         };
-
-        events.forEach(e => {
-          if (stats.hasOwnProperty(e.eventType)) {
-            stats[e.eventType]++;
-          }
-        });
-
-        clickCountEl.textContent = stats.click;
-        inputCountEl.textContent = stats.input;
-        pageLoadCountEl.textContent = stats.page_load;
-        exitCountEl.textContent = stats.page_exit;
       }
 
-      function updateEventDisplay() {
-        if (events.length === 0) {
-          eventsListEl.innerHTML = '<p style="text-align: center; color: #7f8c8d; padding: 20px;">No events captured yet.</p>';
-          return;
+      const el = getDOMElements();
+      const statusEl = el.statusEl;
+      const sessionIdEl = el.sessionIdEl;
+      const sessionStartEl = el.sessionStartEl;
+      const eventCountEl = el.eventCountEl;
+      const eventsListEl = el.eventsListEl;
+      const startBtn = el.startBtn;
+      const stopBtn = el.stopBtn;
+      const clearBtn = el.clearBtn;
+      const exportBtn = el.exportBtn;
+      const clickCountEl = el.clickCountEl;
+      const inputCountEl = el.inputCountEl;
+      const pageLoadCountEl = el.pageLoadCountEl;
+      const exitCountEl = el.exitCountEl;
+
+      let pollInterval = null;
+      let lastEventCount = 0;
+      let spaHistory = ['/'];
+      let spaHistoryIndex = 0;
+
+      // Setup helper functions
+      function setupHelpers() {
+        function updateStatus(active) {
+          statusEl.textContent = active ? 'active' : 'inactive';
+          statusEl.className = 'status ' + (active ? 'active' : 'inactive');
+          startBtn.disabled = active;
+          stopBtn.disabled = !active;
         }
 
-        eventsListEl.innerHTML = events.slice().reverse().map(event => {
-          const time = new Date(event.eventTimestamp).toLocaleTimeString();
-          
-          // Build a more informative display
-          let displayData = {};
-          
-          // Always show URL for page events
-          if (event.eventType === 'page_load' || event.eventType === 'page_exit') {
+        function updateSessionInfo() {
+          if (tracker) {
+            sessionIdEl.textContent = tracker.getSessionId();
+            const startTime = new Date(Date.now() - (Date.now() % 86400000));
+            sessionStartEl.textContent = startTime.toLocaleTimeString();
+          }
+        }
+
+        function updateEventCount() {
+          eventCountEl.textContent = events.length;
+        }
+
+        function updateStats() {
+          const stats = { click: 0, input: 0, page_load: 0, page_exit: 0 };
+          events.forEach(e => {
+            if (stats.hasOwnProperty(e.eventType)) {
+              stats[e.eventType]++;
+            }
+          });
+          clickCountEl.textContent = stats.click;
+          inputCountEl.textContent = stats.input;
+          pageLoadCountEl.textContent = stats.page_load;
+          exitCountEl.textContent = stats.page_exit;
+        }
+
+        function escapeHtml(text) {
+          const div = document.createElement('div');
+          div.textContent = text;
+          return div.innerHTML;
+        }
+
+        function updateEventDisplay() {
+          if (events.length === 0) {
+            eventsListEl.innerHTML = '<p style="text-align: center; color: #7f8c8d; padding: 20px;">No events captured yet.</p>';
+            return;
+          }
+
+          function buildPageEventData(event, displayData) {
             displayData.url = event.url;
-            if (event.referrer) {
-              displayData.referrer = event.referrer;
+            if (event.referrer) displayData.referrer = event.referrer;
+            if (event.pageTitle) displayData.pageTitle = event.pageTitle;
+          }
+
+          function buildClickEventData(event, displayData) {
+            if (event.data && event.data.element) {
+              const el = event.data.element;
+              displayData.element = {
+                tag: el.tagName,
+                ...(el.id && { id: el.id }),
+                ...(el.className && { className: el.className }),
+                ...(el.coordinates && { clickPosition: el.coordinates }),
+                ...(el.linkUrl && { linkUrl: el.linkUrl }),
+                ...(el.linkText && { linkText: el.linkText }),
+                ...(el.buttonText && { buttonText: el.buttonText })
+              };
             }
-            if (event.pageTitle) {
-              displayData.pageTitle = event.pageTitle;
+          }
+
+          function buildInputEventData(event, displayData) {
+            if (event.data) {
+              displayData.input = {
+                type: event.data.inputType,
+                length: event.data.inputLength,
+                ...(event.data.fieldName && { field: event.data.fieldName })
+              };
             }
           }
-          
-          // Merge with event-specific data
-          displayData = { ...displayData, ...event.data };
-          
-          // For click events, show element info prominently
-          if (event.eventType === 'click' && event.data?.element) {
-            const el = event.data.element;
-            displayData.element = {
-              tag: el.tagName,
-              ...(el.id && { id: el.id }),
-              ...(el.className && { className: el.className }),
-              ...(el.coordinates && { clickPosition: el.coordinates }),
-              ...(el.linkUrl && { linkUrl: el.linkUrl }),
-              ...(el.linkText && { linkText: el.linkText }),
-              ...(el.buttonText && { buttonText: el.buttonText })
-            };
+
+          function buildSessionInfo(event) {
+            if (event.eventType === 'page_load' && event.sessionId) {
+              return `<div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #ddd; font-size: 11px; color: #7f8c8d;">
+                <strong>Session:</strong> ${event.sessionId.substring(0, 8)}... | 
+                <strong>Time since start:</strong> ${Math.round(event.timeSinceSessionStart / 1000)}s
+              </div>`;
+            }
+            return '';
           }
-          
-          // For input events, show input info
-          if (event.eventType === 'input' && event.data) {
-            displayData.input = {
-              type: event.data.inputType,
-              length: event.data.inputLength,
-              ...(event.data.fieldName && { field: event.data.fieldName })
-            };
-          }
-          
-          const dataStr = JSON.stringify(displayData, null, 2);
-          
-          return `
-            <div class="event-item ${event.eventType}">
+
+          function formatEventHTML(event) {
+            const time = new Date(event.eventTimestamp).toLocaleTimeString();
+            let displayData = {};
+
+            if (event.eventType === 'page_load' || event.eventType === 'page_exit') {
+              buildPageEventData(event, displayData);
+            }
+            displayData = { ...displayData, ...event.data };
+
+            if (event.eventType === 'click') {
+              buildClickEventData(event, displayData);
+            }
+            if (event.eventType === 'input') {
+              buildInputEventData(event, displayData);
+            }
+
+            const dataStr = JSON.stringify(displayData, null, 2);
+            const sessionInfo = buildSessionInfo(event);
+
+            return `<div class="event-item ${event.eventType}">
               <div class="event-header">
                 <span class="event-type">${event.eventType}</span>
                 <span class="event-time">${time}</span>
               </div>
-              <div class="event-data">${escapeHtml(dataStr)}</div>
-              ${event.eventType === 'page_load' ? `<div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #ddd; font-size: 11px; color: #7f8c8d;">
-                <strong>Session:</strong> ${event.sessionId?.substring(0, 8)}... | 
-                <strong>Time since start:</strong> ${Math.round(event.timeSinceSessionStart / 1000)}s
-              </div>` : ''}
-            </div>
-          `;
-        }).join('');
-      }
+              <div class="event-data">${escapeHtml(dataStr)}</div>${sessionInfo}
+            </div>`;
+          }
 
-      function escapeHtml(text) {
-        const div = document.createElement('div');
-        div.textContent = text;
-        return div.innerHTML;
-      }
+          eventsListEl.innerHTML = events.slice().reverse().map(formatEventHTML).join('');
+        }
 
-      let pollInterval = null;
-      let lastEventCount = 0;
+        function addEvent(event) {
+          events.push(event);
+          updateEventDisplay();
+          updateStats();
+          updateEventCount();
+        }
 
-      // Poll for new events
-      function pollEvents() {
-        if (!tracker) return;
-        
-        const trackerEvents = tracker.getEvents();
-        if (trackerEvents.length > lastEventCount) {
-          // New events detected
-          const newEvents = trackerEvents.slice(lastEventCount);
-          newEvents.forEach(event => {
-            // Check if we already have this event (by timestamp and type)
-            // For page_load events, also check URL to avoid duplicates from SPA navigation
-            const exists = events.some(e => {
-              if (e.eventTimestamp === event.eventTimestamp && e.eventType === event.eventType) {
-                // For page_load, also check URL
-                if (event.eventType === 'page_load') {
-                  return e.url === event.url;
+        function pollEvents() {
+          if (!tracker) return;
+          const trackerEvents = tracker.getEvents();
+          if (trackerEvents.length > lastEventCount) {
+            const newEvents = trackerEvents.slice(lastEventCount);
+            newEvents.forEach(event => {
+              const exists = events.some(e => {
+                if (e.eventTimestamp === event.eventTimestamp && e.eventType === event.eventType) {
+                  return event.eventType === 'page_load' ? e.url === event.url : true;
                 }
-                return true;
-              }
-              return false;
+                return false;
+              });
+              if (!exists) addEvent(event);
             });
-            if (!exists) {
-              addEvent(event);
-            }
-          });
-          lastEventCount = trackerEvents.length;
+            lastEventCount = trackerEvents.length;
+          }
         }
+
+        function updateCurrentUrl() {
+          const urlEl = document.getElementById('currentUrl');
+          if (urlEl) {
+            const url = window.location.href;
+            const displayUrl = url.startsWith('file://')
+              ? window.location.pathname + window.location.search + window.location.hash
+              : url;
+            urlEl.textContent = displayUrl;
+            urlEl.title = url;
+          }
+        }
+
+        return { updateStatus, updateSessionInfo, addEvent, pollEvents, updateCurrentUrl };
       }
 
-      // SPA Navigation state
-      let spaHistory = ['/'];
-      let spaHistoryIndex = 0;
+      const helpers = setupHelpers();
+      const updateStatus = helpers.updateStatus;
+      const updateSessionInfo = helpers.updateSessionInfo;
+      const addEvent = helpers.addEvent;
+      const pollEvents = helpers.pollEvents;
+      const updateCurrentUrl = helpers.updateCurrentUrl;
 
-      // Update current URL display
-      function updateCurrentUrl() {
-        const urlEl = document.getElementById('currentUrl');
-        if (urlEl) {
-          // Show full URL for debugging
-          const url = window.location.href;
-          const displayUrl = url.startsWith('file://') 
-            ? window.location.pathname + window.location.search + window.location.hash
-            : url;
-          urlEl.textContent = displayUrl;
-          urlEl.title = url; // Full URL in tooltip
-        }
-      }
-
-      // SPA link handler
-      function setupSPANavigation() {
+      // Setup all features
+      function setupFeatures() {
+        // SPA link handler
+        function setupSPANavigation() {
         const spaLinks = document.querySelectorAll('.spa-link');
         spaLinks.forEach(link => {
           link.addEventListener('click', (e) => {
@@ -762,7 +783,7 @@
 
         // Handle browser back/forward (popstate is already tracked by PageTracker)
         window.addEventListener('popstate', (e) => {
-          const route = e.state?.route || window.location.pathname || '/';
+          const route = (e.state && e.state.route) || window.location.pathname || '/';
           document.title = `AutoCap Test - ${route}`;
           updateCurrentUrl();
           // Update our history index
@@ -774,8 +795,8 @@
         });
       }
 
-      // Input length feedback
-      function setupInputFeedback() {
+        // Input length feedback
+        function setupInputFeedback() {
         const textInput = document.getElementById('textInput');
         const textInputHint = document.getElementById('textInputHint');
         const minLengthInput = document.getElementById('inputMinLength');
@@ -808,8 +829,8 @@
         }
       }
 
-      // Check if pushState will work
-      function checkPushStateSupport() {
+        // Check if pushState will work
+        function checkPushStateSupport() {
         const isFileProtocol = window.location.protocol === 'file:';
         const warningEl = document.getElementById('urlProtocolWarning');
         const statusEl = document.getElementById('pushStateStatus');
@@ -846,98 +867,94 @@
         }
       }
 
-      // Initialize SPA navigation and input feedback
-      setupSPANavigation();
-      setupInputFeedback();
-      updateCurrentUrl();
-      checkPushStateSupport();
+        // Setup button event listeners
+        function setupButtonListeners() {
+        startBtn.addEventListener('click', () => {
+          const config = {
+            trackClicks: document.getElementById('trackClicks').checked,
+            trackInputs: document.getElementById('trackInputs').checked,
+            inputMinLength: parseInt(document.getElementById('inputMinLength').value) || 3,
+            endpoint: document.getElementById('endpointInput').value || undefined
+          };
 
-      // Start tracking
-      startBtn.addEventListener('click', () => {
-        const config = {
-          trackClicks: document.getElementById('trackClicks').checked,
-          trackInputs: document.getElementById('trackInputs').checked,
-          inputMinLength: parseInt(document.getElementById('inputMinLength').value) || 3,
-          endpoint: document.getElementById('endpointInput').value || undefined
-        };
+          tracker = new Tracker(config);
+          tracker.start();
+          updateStatus(true);
+          updateSessionInfo();
+          lastEventCount = 0;
 
-        tracker = new Tracker(config);
-        tracker.start();
-        updateStatus(true);
-        updateSessionInfo();
-        lastEventCount = 0;
+          pollInterval = setInterval(pollEvents, 100);
 
-        // Start polling for events
-        pollInterval = setInterval(pollEvents, 100);
+          setTimeout(() => {
+            const trackerEvents = tracker.getEvents();
+            if (trackerEvents.length > 0) {
+              events = [...trackerEvents];
+              lastEventCount = trackerEvents.length;
+              updateEventDisplay();
+              updateStats();
+              updateEventCount();
+            }
+          }, 200);
+        });
 
-        // Capture initial events after a short delay
-        setTimeout(() => {
-          const trackerEvents = tracker.getEvents();
-          if (trackerEvents.length > 0) {
-            events = [...trackerEvents];
-            lastEventCount = trackerEvents.length;
-            updateEventDisplay();
-            updateStats();
-            updateEventCount();
+        stopBtn.addEventListener('click', () => {
+          if (pollInterval) {
+            clearInterval(pollInterval);
+            pollInterval = null;
           }
-        }, 200);
-      });
+          if (tracker) {
+            tracker.stop();
+            tracker = null;
+          }
+          updateStatus(false);
+        });
 
-      // Stop tracking
-      stopBtn.addEventListener('click', () => {
-        if (pollInterval) {
-          clearInterval(pollInterval);
-          pollInterval = null;
-        }
-        if (tracker) {
-          tracker.stop();
-          tracker = null;
-        }
+        clearBtn.addEventListener('click', () => {
+          events = [];
+          if (tracker) {
+            tracker.clearEvents();
+          }
+          updateEventDisplay();
+          updateStats();
+          updateEventCount();
+        });
+
+        exportBtn.addEventListener('click', () => {
+          const dataStr = JSON.stringify(events, null, 2);
+          const blob = new Blob([dataStr], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `autocap-events-${Date.now()}.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+        });
+
+        document.getElementById('testClick1').addEventListener('click', () => {
+          console.log('Test click button 1 clicked');
+        });
+        document.getElementById('testClick2').addEventListener('click', () => {
+          console.log('Test click button 2 clicked');
+        });
+        document.getElementById('testClick3').addEventListener('click', () => {
+          console.log('Test click button 3 clicked');
+        });
+
+        document.getElementById('testForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          alert('Form submitted (prevented default)');
+        });
+      }
+
+        setupSPANavigation();
+        setupInputFeedback();
+        setupButtonListeners();
+        updateCurrentUrl();
+        checkPushStateSupport();
         updateStatus(false);
-      });
+      }
 
-      // Clear events
-      clearBtn.addEventListener('click', () => {
-        events = [];
-        if (tracker) {
-          tracker.clearEvents();
-        }
-        updateEventDisplay();
-        updateStats();
-        updateEventCount();
-      });
-
-      // Export events
-      exportBtn.addEventListener('click', () => {
-        const dataStr = JSON.stringify(events, null, 2);
-        const blob = new Blob([dataStr], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `autocap-events-${Date.now()}.json`;
-        a.click();
-        URL.revokeObjectURL(url);
-      });
-
-      // Test button clicks
-      document.getElementById('testClick1').addEventListener('click', (e) => {
-        console.log('Test click button 1 clicked');
-      });
-      document.getElementById('testClick2').addEventListener('click', (e) => {
-        console.log('Test click button 2 clicked');
-      });
-      document.getElementById('testClick3').addEventListener('click', (e) => {
-        console.log('Test click button 3 clicked');
-      });
-
-      // Form submission
-      document.getElementById('testForm').addEventListener('submit', (e) => {
-        e.preventDefault();
-        alert('Form submitted (prevented default)');
-      });
-
-      // Initial state
-      updateStatus(false);
+      setupFeatures();
     }
   </script>
 </body>

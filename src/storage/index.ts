@@ -4,7 +4,7 @@
 
 import { StorageType, Storage } from '../types';
 import { MemoryStorage } from './memory-storage';
-import { isSessionStorageAvailable, isLocalStorageAvailable } from '../compat/polyfills';
+import { isSessionStorageAvailable } from '../compat/polyfills';
 
 export class StorageManager {
   private storage: Storage | null = null;
@@ -44,7 +44,7 @@ export class StorageManager {
     if (!this.storage) return null;
     try {
       return this.storage.getItem(key);
-    } catch {
+    } catch (_error) {
       return null;
     }
   }
@@ -54,7 +54,7 @@ export class StorageManager {
     try {
       this.storage.setItem(key, value);
       return true;
-    } catch {
+    } catch (_error) {
       return false;
     }
   }
@@ -63,7 +63,7 @@ export class StorageManager {
     if (!this.storage) return;
     try {
       this.storage.removeItem(key);
-    } catch {
+    } catch (_error) {
       // Ignore errors
     }
   }
@@ -72,7 +72,7 @@ export class StorageManager {
     if (!this.storage) return;
     try {
       this.storage.clear();
-    } catch {
+    } catch (_error) {
       // Ignore errors
     }
   }

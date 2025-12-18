@@ -1,6 +1,6 @@
 # AutoCap
 
-Privacy-compliant event tracking library focused on exit point analysis. Built for Next.js and China browser compatibility.
+Privacy-compliant auto-capture event tracking library focused on exit point analysis. Framework-agnostic and built for global browser compatibility.
 
 ## Features
 
@@ -9,8 +9,9 @@ Privacy-compliant event tracking library focused on exit point analysis. Built f
 - ✅ **Click/Tap Tracking** - Comprehensive click event capture with link URL and text content
 - ✅ **Session Management** - Unique session IDs, timing, duration
 - ✅ **SPA Navigation** - Track page loads in single-page applications
-- ✅ **Privacy-First** - No PII collection, complies with Chinese PIPL
-- ✅ **China Browser Compatible** - Works in WeChat, UC, QQ, 360, Baidu browsers
+- ✅ **Dynamic Elements** - Works with dynamically created DOM elements via event delegation
+- ✅ **Privacy-First** - No PII collection, complies with global privacy regulations (GDPR, PIPL, CCPA)
+- ✅ **Global Browser Compatible** - Works across modern browsers including Chrome, Safari, Firefox, Edge, Opera, Samsung Internet, WeChat, UC, QQ, 360, Baidu
 - ✅ **Lean** - < 5KB gzipped bundle size
 
 ## Installation
@@ -148,6 +149,105 @@ The test harness provides:
 
 **Note:** Using a local server (like `npx serve`) is recommended over opening the file directly (`file://`) because some features like `pushState` work better with HTTP.
 
+## Server-Side Implementation
+
+AutoCap sends events to your configured endpoint. Here's how to handle them:
+
+### Request Format
+
+- **Method**: `POST`
+- **Content-Type**: `application/json` (for regular events via `fetch`)
+- **Body**: Single `EventPayload` object as JSON string
+- **Special Case**: Exit events use `navigator.sendBeacon()` which sends plain text (no Content-Type header)
+
+Events are sent individually (one per request) every 5 seconds (configurable via `flushInterval`), or immediately for exit events.
+
+### Next.js Route Handler Example
+
+```typescript
+// app/api/track/route.ts (App Router)
+import { NextRequest, NextResponse } from 'next/server'
+
+export async function POST(request: NextRequest) {
+  try {
+    // Handle both JSON (fetch) and plain text (sendBeacon)
+    let event: any
+    
+    const contentType = request.headers.get('content-type')
+    if (contentType?.includes('application/json')) {
+      event = await request.json()
+    } else {
+      // sendBeacon sends as plain text
+      const text = await request.text()
+      event = JSON.parse(text)
+    }
+    
+    // Log to stdout (will appear in your server logs)
+    console.log(JSON.stringify({
+      timestamp: new Date().toISOString(),
+      event: event
+    }))
+    
+    // Optional: Add your own processing here
+    // - Store in database
+    // - Send to analytics service
+    // - Filter/transform data
+    
+    return NextResponse.json({ success: true }, { status: 200 })
+  } catch (error) {
+    console.error('Error processing tracking event:', error)
+    return NextResponse.json(
+      { error: 'Invalid request' },
+      { status: 400 }
+    )
+  }
+}
+```
+
+```typescript
+// pages/api/track.ts (Pages Router)
+import type { NextApiRequest, NextApiResponse } from 'next'
+
+export default async function handler(
+  req: NextApiRequest,
+  res: NextApiResponse
+) {
+  if (req.method !== 'POST') {
+    return res.status(405).json({ error: 'Method not allowed' })
+  }
+  
+  try {
+    // Handle both JSON (fetch) and plain text (sendBeacon)
+    let event: any
+    
+    if (req.headers['content-type']?.includes('application/json')) {
+      event = req.body
+    } else {
+      // sendBeacon sends as plain text
+      event = JSON.parse(req.body)
+    }
+    
+    // Log to stdout
+    console.log(JSON.stringify({
+      timestamp: new Date().toISOString(),
+      event: event
+    }))
+    
+    res.status(200).json({ success: true })
+  } catch (error) {
+    console.error('Error processing tracking event:', error)
+    res.status(400).json({ error: 'Invalid request' })
+  }
+}
+```
+
+### Important Notes
+
+- **Exit Events**: Use `navigator.sendBeacon()` which sends plain text without `Content-Type` header. Your server must handle both JSON and plain text.
+- **Individual Events**: Each event is sent in a separate request (not batched).
+- **Silent Failures**: The client silently fails if requests fail to avoid breaking user experience.
+- **Keepalive**: Regular events use `fetch` with `keepalive: true` for reliability.
+
 ## Event Payload Structure
 
 ```typescript
@@ -203,12 +303,12 @@ interface EventPayload {
 
 ## Privacy & Compliance
 
-AutoCap is designed to comply with Chinese Personal Information Protection Law (PIPL):
+AutoCap is designed to comply with global privacy regulations (GDPR, PIPL, CCPA):
 
 - ✅ **No Input Values** - Never stores input field values
 - ✅ **No PII** - Sanitizes URLs, field names, and element data
 - ✅ **Metadata Only** - Only collects non-identifying metadata
-- ✅ **Data Localization** - Configure endpoint to store data in China
+- ✅ **Data Localization** - Configure endpoint to store data in your preferred region
 
 ## Browser Compatibility
 
@@ -216,11 +316,16 @@ Written to be compatible with:
 - ✅ Chrome 90+
 - ✅ Safari 14+
 - ✅ Firefox 88+
+- ✅ Edge 90+
+- ✅ Opera 76+
+- ✅ Samsung Internet 14+
 - ✅ WeChat In-App Browser
 - ✅ UC Browser 12+
 - ✅ QQ Browser
 - ✅ 360 Secure Browser
 - ✅ Baidu Browser
+
+**Note:** The library uses feature detection and graceful degradation. If `fetch` and/or `navigator.sendBeacon` are unavailable, events will not be sent to your endpoint. All operations are wrapped in try-catch blocks to prevent errors from breaking your application.
 
 ## License
 
