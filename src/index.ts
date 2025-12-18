@@ -13,13 +13,13 @@ import { getBrowserMetadata, hashUserAgent, generateUUID } from './utils/browser
 import { sanitizeUrl, sanitizeReferrer, parseUrl, parseReferrer, derivePageId } from './utils/sanitize';
 import { initializePolyfills } from './compat/polyfills';
 
-const DEFAULT_CONFIG: Required<Omit<TrackerConfig, 'endpoint' | 'environment' | 'app_version' | 'trace_id' | 'request_id' | 'sampling_rate'>> & { 
+const DEFAULT_CONFIG: Required<Omit<TrackerConfig, 'endpoint' | 'environment' | 'appVersion' | 'traceId' | 'requestId' | 'samplingRate'>> & { 
   endpoint?: string;
   environment?: string;
-  app_version?: string;
-  trace_id?: string;
-  request_id?: string;
-  sampling_rate?: number;
+  appVersion?: string;
+  traceId?: string;
+  requestId?: string;
+  samplingRate?: number;
 } = {
   sessionStorage: 'sessionStorage',
   sessionTimeout: 30 * 60 * 1000, // 30 minutes
@@ -156,10 +156,10 @@ export class Tracker {
   private getAnalyticsFields(): Partial<EventPayload> {
     const fields: Partial<EventPayload> = {};
     if (this.config.environment) fields.environment = this.config.environment;
-    if (this.config.app_version) fields.app_version = this.config.app_version;
-    if (this.config.trace_id) fields.trace_id = this.config.trace_id;
-    if (this.config.request_id) fields.request_id = this.config.request_id;
-    if (this.config.sampling_rate !== undefined) fields.sampling_rate = this.config.sampling_rate;
+    if (this.config.appVersion) fields.app_version = this.config.appVersion;
+    if (this.config.traceId) fields.trace_id = this.config.traceId;
+    if (this.config.requestId) fields.request_id = this.config.requestId;
+    if (this.config.samplingRate !== undefined) fields.sampling_rate = this.config.samplingRate;
     return fields;
   }
 

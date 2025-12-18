@@ -29,10 +29,10 @@ export interface TrackerConfig {
   
   // Analytics metadata (optional)
   environment?: string; // dev|staging|prod
-  app_version?: string; // semver string
-  trace_id?: string; // for backend correlation
-  request_id?: string; // for backend correlation
-  sampling_rate?: number; // if sampling is implemented
+  appVersion?: string; // semver string
+  traceId?: string; // for backend correlation
+  requestId?: string; // for backend correlation
+  samplingRate?: number; // if sampling is implemented
 }
 
 export type EventType = 'click' | 'input' | 'page_load' | 'page_exit' | 'session_start';

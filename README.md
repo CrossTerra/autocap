@@ -120,10 +120,10 @@ interface TrackerConfig {
   
   // Analytics metadata (optional, added to all events)
   environment?: string // e.g., 'dev' | 'staging' | 'prod'
-  app_version?: string // semver string
-  trace_id?: string // for backend correlation
-  request_id?: string // for backend correlation
-  sampling_rate?: number // if sampling is implemented
+  appVersion?: string // semver string
+  traceId?: string // for backend correlation
+  requestId?: string // for backend correlation
+  samplingRate?: number // if sampling is implemented
 }
 ```
 
