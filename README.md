@@ -129,7 +129,16 @@ interface TrackerConfig {
 
 ## Test Harness
 
-A test harness is included to help you test and debug AutoCap. To run it:
+A test harness (`index.html`) is included in the npm package to help you test and debug AutoCap. The test harness provides:
+- Interactive testing of click, input, and page navigation events
+- Real-time event log display
+- Configuration options
+- Event export functionality
+- SPA navigation simulation
+
+### Development Usage
+
+For local development in this repository:
 
 1. Build the library:
    ```bash
@@ -143,14 +152,25 @@ A test harness is included to help you test and debug AutoCap. To run it:
 
 3. Open `index.html` in your browser (the server will typically show the URL, usually `http://localhost:3000`)
 
-The test harness provides:
-- Interactive testing of click, input, and page navigation events
-- Real-time event log display
-- Configuration options
-- Event export functionality
-- SPA navigation simulation
-
 **Note:** Using a local server (like `npx serve`) is recommended over opening the file directly (`file://`) because some features like `pushState` work better with HTTP.
+
+### Serving in Your Project
+
+The test harness is included in the npm package at `node_modules/autocap/index.html`. Here's the simplest way to serve it:
+
+**Express.js example:**
+
+```javascript
+const express = require('express')
+const path = require('path')
+
+const app = express()
+
+// Serve the entire autocap package as static (index.html is served automatically at root)
+app.use('/', express.static(path.join(__dirname, 'node_modules/autocap')))
+```
+
+Then access it at `http://localhost:3000/`.
 
 ## Server-Side Implementation
 
