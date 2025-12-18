@@ -95,34 +95,34 @@ export class ClickTracker {
   /**
    * Extract link metadata for anchor elements
    */
-  private extractLinkMetadata(element: HTMLAnchorElement, data: EventPayload['data']): void {
+  private extractLinkMetadata(element: HTMLAnchorElement, payload: Partial<EventPayload>): void {
     const href = element.href || element.getAttribute('href');
     if (href) {
-      data.link_url = sanitizeUrl(href);
+      payload.link_url = sanitizeUrl(href);
     }
     const textContent = element.textContent ? element.textContent.trim() : null;
     if (textContent) {
-      data.link_text = this.truncateText(textContent, 200);
+      payload.link_text = this.truncateText(textContent, 200);
     }
   }
 
   /**
    * Extract button metadata for button/input elements
    */
-  private extractButtonMetadata(element: Element, data: EventPayload['data']): void {
+  private extractButtonMetadata(element: Element, payload: Partial<EventPayload>): void {
     const tagName = element.tagName.toLowerCase();
     
     if (tagName === 'button') {
       const textContent = element.textContent ? element.textContent.trim() : null;
       if (textContent) {
-        data.button_text = this.truncateText(textContent, 200);
+        payload.button_text = this.truncateText(textContent, 200);
       }
     } else if (tagName === 'input') {
       const inputElement = element as HTMLInputElement;
       if (inputElement.type === 'button' || inputElement.type === 'submit') {
         const textContent = inputElement.value ? inputElement.value.trim() : null;
         if (textContent) {
-          data.button_text = this.truncateText(textContent, 200);
+          payload.button_text = this.truncateText(textContent, 200);
         }
       }
     }
@@ -130,28 +130,25 @@ export class ClickTracker {
 
   /**
    * Extract element metadata (no PII)
-   * Returns both top-level fields and data fields
+   * Returns flattened payload fields
    */
-  private extractElementMetadata(element: Element, event: MouseEvent | TouchEvent): {
-    topLevel: Partial<EventPayload>;
-    data: EventPayload['data'];
-  } {
+  private extractElementMetadata(element: Element, event: MouseEvent | TouchEvent): Partial<EventPayload> {
     const tagName = element.tagName.toLowerCase();
-    const topLevel = this.extractTopLevelFields(element);
+    const payload = this.extractTopLevelFields(element);
     const coordinates = this.getEventCoordinates(event);
 
-    const data: EventPayload['data'] = {};
     if (coordinates) {
-      data.coordinates = coordinates;
+      payload.click_x = coordinates.x;
+      payload.click_y = coordinates.y;
     }
 
     if (tagName === 'a' && element instanceof HTMLAnchorElement) {
-      this.extractLinkMetadata(element, data);
+      this.extractLinkMetadata(element, payload);
     } else if (tagName === 'button' || tagName === 'input') {
-      this.extractButtonMetadata(element, data);
+      this.extractButtonMetadata(element, payload);
     }
 
-    return { topLevel, data };
+    return payload;
   }
 
   /**
@@ -170,14 +167,10 @@ export class ClickTracker {
       target = parentLinkOrButton;
     }
 
-    const { topLevel, data } = this.extractElementMetadata(target, event);
+    const payload = this.extractElementMetadata(target, event);
     
     // Create payload (will be completed by main tracker)
-    const payload: Partial<EventPayload> = {
-      event_type: 'click',
-      ...topLevel,
-      data
-    };
+    payload.event_type = 'click';
 
     // Call callback (main tracker will complete the payload)
     this.config.onEvent(payload as EventPayload);

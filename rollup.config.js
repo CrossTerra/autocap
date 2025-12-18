@@ -13,6 +13,7 @@ export default [
       file: 'dist/autocap.umd.js',
       format: 'umd',
       name: 'AutoCap',
+      exports: 'named',
       sourcemap: true
     },
     plugins: [

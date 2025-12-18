@@ -71,43 +71,33 @@ export interface EventPayload {
   field_name?: string; // for input events
   input_length?: number; // for input events
   
+  // Click event fields (flattened)
+  click_x?: number; // click X coordinate
+  click_y?: number; // click Y coordinate
+  link_url?: string; // URL of clicked link (sanitized)
+  link_text?: string; // Text content of clicked link (limited length)
+  button_text?: string; // Text content of clicked button (limited length)
+  
+  // Page event fields (flattened)
+  load_time?: number; // page load time in milliseconds
+  
+  // Exit event fields (flattened)
+  last_interaction?: string; // type of last interaction before exit
+  time_on_page?: number; // milliseconds spent on page
+  exit_element_tag?: string; // tagName of exit element
+  exit_element_id?: string; // id of exit element
+  exit_element_class?: string; // className of exit element
+  
   // Browser metadata (minimal on regular events, full on session_start)
   ua_hash?: string; // hash of userAgent for joins
+  ua_full?: string; // full userAgent string (only on session_start event)
   viewport_w?: number;
   viewport_h?: number;
   timezone?: string;
+  language?: string; // browser language (only on session_start event)
   ua_browser?: string; // parsed browser name (optional)
   ua_os?: string; // parsed OS (optional)
   ua_device?: string; // parsed device (optional)
-  
-  // Full browser metadata (only on session_start event)
-  browser?: {
-    userAgent: string;
-    viewport: { width: number; height: number };
-    language: string;
-    timezone: string;
-  };
-  
-  // Event-specific data (rare/extras only)
-  data: {
-    // Click events - coordinates and link/button metadata
-    coordinates?: { x: number; y: number };
-    link_url?: string; // URL of clicked link (sanitized)
-    link_text?: string; // Text content of clicked link (limited length)
-    button_text?: string; // Text content of clicked button (limited length)
-    
-    // Page events
-    load_time?: number;
-    
-    // Exit events
-    last_interaction?: string;
-    time_on_page?: number;
-    exit_element?: {
-      tagName: string;
-      id?: string;
-      className?: string;
-    };
-  };
   
   // Analytics metadata from config
   environment?: string;

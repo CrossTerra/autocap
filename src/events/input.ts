@@ -23,12 +23,9 @@ export class InputTracker {
 
   /**
    * Extract element metadata from input element
-   * Returns both top-level fields and data fields
+   * Returns flattened payload fields
    */
-  private extractElementMetadata(target: HTMLInputElement | HTMLTextAreaElement): {
-    topLevel: Partial<EventPayload>;
-    data: EventPayload['data'];
-  } {
+  private extractElementMetadata(target: HTMLInputElement | HTMLTextAreaElement): Partial<EventPayload> {
     const tagName = target.tagName.toLowerCase();
     const elementId = sanitizeElementId(target.id);
     const elementClassName = sanitizeClassName(target.className);
@@ -37,21 +34,17 @@ export class InputTracker {
     const inputType = target.type || 'text';
     const fieldName = sanitizeFieldName(target.name || target.id);
 
-    // Top-level fields (promoted dimensions)
-    const topLevel: Partial<EventPayload> = {
+    const payload: Partial<EventPayload> = {
       element_tag: tagName,
       input_type: inputType,
       input_length: inputLength
     };
-    if (elementId) topLevel.element_id = elementId;
-    if (elementClassName) topLevel.element_class = elementClassName;
-    if (elementName) topLevel.element_name = elementName;
-    if (fieldName) topLevel.field_name = fieldName;
+    if (elementId) payload.element_id = elementId;
+    if (elementClassName) payload.element_class = elementClassName;
+    if (elementName) payload.element_name = elementName;
+    if (fieldName) payload.field_name = fieldName;
 
-    // Data fields (empty for input events - all dimensions are promoted)
-    const data: EventPayload['data'] = {};
-
-    return { topLevel, data };
+    return payload;
   }
 
   /**
@@ -72,14 +65,10 @@ export class InputTracker {
     const target = event.target as HTMLInputElement | HTMLTextAreaElement;
     if (!target || !this.isInputElement(target)) return;
 
-    const { topLevel, data } = this.extractElementMetadata(target);
+    const payload = this.extractElementMetadata(target);
 
     // Create payload (will be completed by main tracker)
-    const payload: Partial<EventPayload> = {
-      event_type: 'input',
-      ...topLevel,
-      data
-    };
+    payload.event_type = 'input';
 
     // Call callback (main tracker will complete the payload)
     this.config.onEvent(payload as EventPayload);

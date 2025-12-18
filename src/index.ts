@@ -139,8 +139,11 @@ export class Tracker {
       referrer_path: referrerParsed.path,
       page_title: this.getPageTitle(),
       page_id: derivePageId(urlParsed.path),
-      browser: browserMetadata,
-      data: {},
+      ua_full: browserMetadata.userAgent,
+      viewport_w: browserMetadata.viewport.width,
+      viewport_h: browserMetadata.viewport.height,
+      timezone: browserMetadata.timezone,
+      language: browserMetadata.language,
       ...this.getAnalyticsFields()
     };
 
@@ -161,9 +164,9 @@ export class Tracker {
   }
 
   /**
-   * Add promoted element fields from partial to payload
+   * Add element and input fields from partial to payload
    */
-  private addElementFields(payload: EventPayload, partial: Partial<EventPayload>): void {
+  private addElementAndInputFields(payload: EventPayload, partial: Partial<EventPayload>): void {
     if (partial.element_tag) payload.element_tag = partial.element_tag;
     if (partial.element_id) payload.element_id = partial.element_id;
     if (partial.element_class) payload.element_class = partial.element_class;
@@ -172,6 +175,45 @@ export class Tracker {
     if (partial.input_type) payload.input_type = partial.input_type;
     if (partial.field_name) payload.field_name = partial.field_name;
     if (partial.input_length !== undefined) payload.input_length = partial.input_length;
+  }
+
+  /**
+   * Add click event fields from partial to payload
+   */
+  private addClickFields(payload: EventPayload, partial: Partial<EventPayload>): void {
+    if (partial.click_x !== undefined) payload.click_x = partial.click_x;
+    if (partial.click_y !== undefined) payload.click_y = partial.click_y;
+    if (partial.link_url) payload.link_url = partial.link_url;
+    if (partial.link_text) payload.link_text = partial.link_text;
+    if (partial.button_text) payload.button_text = partial.button_text;
+  }
+
+  /**
+   * Add page and exit event fields from partial to payload
+   */
+  private addPageAndExitFields(payload: EventPayload, partial: Partial<EventPayload>): void {
+    if (partial.load_time !== undefined) payload.load_time = partial.load_time;
+    if (partial.last_interaction) payload.last_interaction = partial.last_interaction;
+    if (partial.time_on_page !== undefined) payload.time_on_page = partial.time_on_page;
+    if (partial.exit_element_tag) payload.exit_element_tag = partial.exit_element_tag;
+    if (partial.exit_element_id) payload.exit_element_id = partial.exit_element_id;
+    if (partial.exit_element_class) payload.exit_element_class = partial.exit_element_class;
+  }
+
+  /**
+   * Add click, page, and exit fields from partial to payload
+   */
+  private addEventSpecificFields(payload: EventPayload, partial: Partial<EventPayload>): void {
+    this.addClickFields(payload, partial);
+    this.addPageAndExitFields(payload, partial);
+  }
+
+  /**
+   * Add promoted element fields from partial to payload
+   */
+  private addElementFields(payload: EventPayload, partial: Partial<EventPayload>): void {
+    this.addElementAndInputFields(payload, partial);
+    this.addEventSpecificFields(payload, partial);
   }
 
   /**
@@ -214,7 +256,6 @@ export class Tracker {
       referrer_host: referrerParsed.host,
       page_title: partial.page_title || this.getPageTitle(),
       page_id: derivePageId(urlParsed.path),
-      data: partial.data || {},
       ...this.getAnalyticsFields()
     };
 
@@ -262,10 +303,10 @@ export class Tracker {
    */
   private handleEvent(partial: Partial<EventPayload>): void {
     // Check if payload is already complete (e.g., session_start from emitSessionStartEvent)
-    // A complete payload has event_id, session_id, and for session_start events, the browser field
+    // A complete payload has event_id, session_id, and for session_start events, the ua_full field
     const isComplete = partial.event_id && 
                        partial.session_id && 
-                       (partial.event_type !== 'session_start' || partial.browser !== undefined);
+                       (partial.event_type !== 'session_start' || partial.ua_full !== undefined);
     
     const payload = isComplete ? (partial as EventPayload) : this.completePayload(partial);
 
@@ -394,9 +435,6 @@ export class Tracker {
   }
 }
 
-// Export default
-export default Tracker;
-
 // Export types
-export type { TrackerConfig, EventPayload };
+export type { TrackerConfig, EventPayload, EventType };
 

@@ -64,9 +64,7 @@ export class PageTracker {
       event_type: 'page_load',
       url: this.getCurrentUrl(),
       page_title: this.getPageTitle(),
-      data: {
-        load_time: Math.round(loadTime)
-      },
+      load_time: Math.round(loadTime),
       ...(this.previousUrl && { prev_url_path: this.previousUrl })
     };
 
@@ -86,7 +84,6 @@ export class PageTracker {
       event_type: 'page_load',
       url: this.getCurrentUrl(),
       page_title: this.getPageTitle(),
-      data: {},
       ...(this.previousUrl && { prev_url_path: this.previousUrl })
     };
 

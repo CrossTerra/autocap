@@ -434,23 +434,9 @@
       <div class="test-section">
         <h3>Configuration</h3>
         <div class="form-group">
-          <div class="checkbox-group">
-            <input type="checkbox" id="trackClicks" checked>
-            <label for="trackClicks">Track Clicks</label>
-          </div>
-        </div>
-        <div class="form-group">
-          <div class="checkbox-group">
-            <input type="checkbox" id="trackInputs" checked>
-            <label for="trackInputs">Track Inputs</label>
-          </div>
-        </div>
-        <div class="form-group">
-          <small style="color: #7f8c8d; font-size: 11px;">Input events are tracked after 3 characters are typed (hardcoded for privacy)</small>
-        </div>
-        <div class="form-group">
           <label>Endpoint (optional):</label>
           <input type="text" id="endpointInput" placeholder="https://your-api.com/events">
+          <small style="color: #7f8c8d; font-size: 11px; display: block; margin-top: 4px;">Leave empty to only store events in memory</small>
         </div>
       </div>
     </div>
@@ -474,10 +460,10 @@
     
     try {
       const module = await import('./dist/autocap.js');
-      Tracker = module.default || module.Tracker;
+      Tracker = module.Tracker;
     } catch (e) {
       // Fallback to UMD (already loaded via script tag)
-      Tracker = (window.AutoCap && window.AutoCap.default) || (window.AutoCap && window.AutoCap.Tracker);
+      Tracker = window.AutoCap && window.AutoCap.Tracker;
     }
 
     if (!Tracker) {
@@ -805,10 +791,11 @@
         // Setup button event listeners
         function setupButtonListeners() {
         startBtn.addEventListener('click', () => {
+          const endpointValue = document.getElementById('endpointInput').value.trim();
           const config = {
-            trackClicks: document.getElementById('trackClicks').checked,
-            trackInputs: document.getElementById('trackInputs').checked,
-            endpoint: document.getElementById('endpointInput').value || undefined
+            trackClicks: true,
+            trackInputs: true,
+            endpoint: endpointValue || undefined
           };
 
           tracker = new Tracker(config);

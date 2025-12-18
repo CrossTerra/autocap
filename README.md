@@ -274,43 +274,33 @@ interface EventPayload {
   field_name?: string // for input events
   input_length?: number // for input events
   
+  // Click event fields (flattened)
+  click_x?: number // click X coordinate
+  click_y?: number // click Y coordinate
+  link_url?: string // URL of clicked link (sanitized)
+  link_text?: string // Text content of clicked link (limited to 200 chars)
+  button_text?: string // Text content of clicked button (limited to 200 chars)
+  
+  // Page event fields (flattened)
+  load_time?: number // page load time in milliseconds
+  
+  // Exit event fields (flattened)
+  last_interaction?: string // type of last interaction before exit
+  time_on_page?: number // milliseconds spent on page
+  exit_element_tag?: string // tagName of exit element
+  exit_element_id?: string // id of exit element
+  exit_element_class?: string // className of exit element
+  
   // Browser metadata (minimal on regular events, full on session_start)
   ua_hash?: string // hash of userAgent for joins
+  ua_full?: string // full userAgent string (only on session_start event)
   viewport_w?: number
   viewport_h?: number
   timezone?: string
+  language?: string // browser language (only on session_start event)
   ua_browser?: string // parsed browser name (optional)
   ua_os?: string // parsed OS (optional)
   ua_device?: string // parsed device (optional)
-  
-  // Full browser metadata (only on session_start event)
-  browser?: {
-    userAgent: string
-    viewport: { width: number; height: number }
-    language: string
-    timezone: string
-  }
-  
-  // Event-specific data (rare/extras only)
-  data: {
-    // Click events - coordinates and link/button metadata
-    coordinates?: { x: number; y: number }
-    link_url?: string // URL of clicked link (sanitized)
-    link_text?: string // Text content of clicked link (limited to 200 chars)
-    button_text?: string // Text content of clicked button (limited to 200 chars)
-    
-    // Page events
-    load_time?: number
-    
-    // Exit events
-    last_interaction?: string
-    time_on_page?: number
-    exit_element?: {
-      tagName: string
-      id?: string
-      className?: string
-    }
-  }
   
   // Analytics metadata from config (optional)
   environment?: string
@@ -323,11 +313,11 @@ interface EventPayload {
 
 ### Key Design Decisions
 
-**Flattened Structure**: Common dimensions like `element_tag`, `element_id`, `input_type` are promoted to top-level for easier `GROUP BY` queries in SQL/SLS-style aggregations.
+**Fully Flattened Structure**: All event fields are at the top level (no nested `data` object). This includes element dimensions, click coordinates, page load times, and exit metadata. This structure enables easier `GROUP BY` queries in SQL/SLS-style aggregations without nested field access.
 
 **Normalized URLs**: URLs are split into `url_host` and `url_path` to reduce cardinality. Full URLs are high-cardinality and expensive to group by in dashboards.
 
-**Session-Level Browser Metadata**: The full `browser` object (including full `userAgent`) is only sent once per session in a `session_start` event. Regular events include minimal fields (`ua_hash`, `viewport_w/h`, `timezone`) to reduce payload size and storage costs.
+**Session-Level Browser Metadata**: Full browser metadata (`ua_full`, `language`, `viewport_w/h`, `timezone`) is only sent once per session in a `session_start` event. Regular events include minimal fields (`ua_hash`, `viewport_w/h`, `timezone`) to reduce payload size and storage costs.
 
 **Stable Page Identity**: `page_id` is derived from URL path (e.g., `/products/123` → `products`) to provide a stable identifier that doesn't change with A/B tests or dynamic content.
 
@@ -351,13 +341,12 @@ interface EventPayload {
   "element_id": "add-to-cart",
   "element_class": "btn btn-primary",
   "element_text_len": 12,
+  "click_x": 450,
+  "click_y": 320,
   "ua_hash": "xxh3:a1b2c3d4",
   "viewport_w": 1707,
   "viewport_h": 620,
-  "timezone": "America/Los_Angeles",
-  "data": {
-    "coordinates": { "x": 450, "y": 320 }
-  }
+  "timezone": "America/Los_Angeles"
 }
 ```
 
@@ -377,13 +366,11 @@ interface EventPayload {
   "referrer_host": "",
   "page_title": "AutoCap Test",
   "page_id": "home",
-  "browser": {
-    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)...",
-    "viewport": { "width": 1707, "height": 620 },
-    "language": "en-US",
-    "timezone": "America/Los_Angeles"
-  },
-  "data": {}
+  "ua_full": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)...",
+  "viewport_w": 1707,
+  "viewport_h": 620,
+  "language": "en-US",
+  "timezone": "America/Los_Angeles"
 }
 ```
 
