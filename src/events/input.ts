@@ -9,7 +9,6 @@ import { debounce } from '../utils/throttle';
 export interface InputTrackerConfig {
   enabled: boolean;
   throttle: number;
-  safelist: string[];
   onEvent: (payload: EventPayload) => void;
 }
 
@@ -21,26 +20,6 @@ export class InputTracker {
     this.config = config;
   }
 
-  /**
-   * Check if element should be excluded (safelist)
-   */
-  private shouldExclude(element: Element): boolean {
-    if (!this.config.safelist || this.config.safelist.length === 0) {
-      return false;
-    }
-
-    for (const selector of this.config.safelist) {
-      try {
-        if (element.matches && element.matches(selector)) {
-          return true;
-        }
-      } catch (_error) {
-        // Invalid selector, skip
-      }
-    }
-
-    return false;
-  }
 
   /**
    * Extract element metadata from input element

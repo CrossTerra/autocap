@@ -29,7 +29,6 @@ const DEFAULT_CONFIG: Required<Omit<TrackerConfig, 'endpoint' | 'environment' | 
   clickThrottle: 0, // no throttle by default
   sanitizeUrls: true,
   excludeQueryParams: true,
-  safelist: [], // No default exclusions - we track all inputs (only metadata, never values)
   maxEventsInMemory: 100,
   flushInterval: 5000, // 5 seconds
   enablePolyfills: true
@@ -61,14 +60,12 @@ export class Tracker {
     this.clickTracker = new ClickTracker({
       enabled: this.config.trackClicks,
       throttle: this.config.clickThrottle,
-      safelist: this.config.safelist,
       onEvent: (payload) => this.handleEvent(payload)
     });
 
     this.inputTracker = new InputTracker({
       enabled: this.config.trackInputs,
       throttle: this.config.inputThrottle,
-      safelist: this.config.safelist,
       onEvent: (payload) => this.handleEvent(payload)
     });
 

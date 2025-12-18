@@ -18,7 +18,6 @@ export interface TrackerConfig {
   // Privacy
   sanitizeUrls?: boolean;
   excludeQueryParams?: boolean;
-  safelist?: string[]; // CSS selectors to exclude
   
   // Data
   maxEventsInMemory?: number;

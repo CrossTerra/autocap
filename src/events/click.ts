@@ -9,7 +9,6 @@ import { throttle } from '../utils/throttle';
 export interface ClickTrackerConfig {
   enabled: boolean;
   throttle: number;
-  safelist: string[];
   onEvent: (payload: EventPayload) => void;
 }
 
@@ -21,27 +20,6 @@ export class ClickTracker {
     this.config = config;
   }
 
-  /**
-   * Check if element should be excluded (safelist)
-   */
-  private shouldExclude(element: Element): boolean {
-    if (!this.config.safelist || this.config.safelist.length === 0) {
-      return false;
-    }
-
-    // Check if element matches any safelist selector
-    for (const selector of this.config.safelist) {
-      try {
-        if (element.matches && element.matches(selector)) {
-          return true;
-        }
-      } catch (_error) {
-        // Invalid selector, skip
-      }
-    }
-
-    return false;
-  }
 
   /**
    * Get event coordinates
@@ -161,9 +139,6 @@ export class ClickTracker {
 
     let target = event.target as Element;
     if (!target || !target.tagName) return;
-
-    // Check safelist on the original target
-    if (this.shouldExclude(target)) return;
 
     // Check if any parent element is an <a> or <button> tag
     const parentLinkOrButton = this.findParentLinkOrButton(target);
