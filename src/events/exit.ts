@@ -15,6 +15,7 @@ export class ExitTracker {
   private boundHandlers: Array<{ event: string; handler: EventListener; target: EventTarget }> = [];
   private lastInteraction: { type: string; element?: Element; timestamp: number } | null = null;
   private pageStartTime = 0;
+  private exitEventSent = false;
 
   constructor(config: ExitTrackerConfig) {
     this.config = config;
@@ -52,7 +53,10 @@ export class ExitTracker {
    */
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   private trackExit = (_event: BeforeUnloadEvent | Event): void => {
-    if (!this.config.enabled) return;
+    if (!this.config.enabled || this.exitEventSent) return;
+
+    // Mark as sent to prevent duplicate events from multiple listeners
+    this.exitEventSent = true;
 
     const timeOnPage = Date.now() - this.pageStartTime;
     const lastInteractionType = this.lastInteraction ? this.lastInteraction.type : 'unknown';
@@ -80,6 +84,9 @@ export class ExitTracker {
     if (!this.config.enabled) return;
 
     if (typeof window !== 'undefined') {
+      // Reset flag when starting (in case tracker is restarted)
+      this.exitEventSent = false;
+
       // Track beforeunload (most reliable)
       window.addEventListener('beforeunload', this.trackExit);
       this.boundHandlers.push({ event: 'beforeunload', handler: this.trackExit, target: window });

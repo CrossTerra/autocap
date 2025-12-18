@@ -156,9 +156,8 @@ AutoCap sends events to your configured endpoint. Here's how to handle them:
 ### Request Format
 
 - **Method**: `POST`
-- **Content-Type**: `application/json` (for regular events via `fetch`)
+- **Content-Type**: `application/json` (for all events, including exit events via `sendBeacon`)
 - **Body**: Single `EventPayload` object as JSON string
-- **Special Case**: Exit events use `navigator.sendBeacon()` which sends plain text (no Content-Type header)
 
 Events are sent individually (one per request) every 5 seconds (configurable via `flushInterval`), or immediately for exit events.
 
@@ -170,17 +169,8 @@ import { NextRequest, NextResponse } from 'next/server'
 
 export async function POST(request: NextRequest) {
   try {
-    // Handle both JSON (fetch) and plain text (sendBeacon)
-    let event: any
-    
-    const contentType = request.headers.get('content-type')
-    if (contentType?.includes('application/json')) {
-      event = await request.json()
-    } else {
-      // sendBeacon sends as plain text
-      const text = await request.text()
-      event = JSON.parse(text)
-    }
+    // All events are sent as application/json
+    const event = await request.json()
     
     // Log to stdout (will appear in your server logs)
     console.log(JSON.stringify({
@@ -217,15 +207,8 @@ export default async function handler(
   }
   
   try {
-    // Handle both JSON (fetch) and plain text (sendBeacon)
-    let event: any
-    
-    if (req.headers['content-type']?.includes('application/json')) {
-      event = req.body
-    } else {
-      // sendBeacon sends as plain text
-      event = JSON.parse(req.body)
-    }
+    // All events are sent as application/json
+    const event = req.body
     
     // Log to stdout
     console.log(JSON.stringify({
@@ -243,7 +226,7 @@ export default async function handler(
 
 ### Important Notes
 
-- **Exit Events**: Use `navigator.sendBeacon()` which sends plain text without `Content-Type` header. Your server must handle both JSON and plain text.
+- **Exit Events**: Use `navigator.sendBeacon()` with `application/json` content-type for reliable delivery during page unload.
 - **Individual Events**: Each event is sent in a separate request (not batched).
 - **Silent Failures**: The client silently fails if requests fail to avoid breaking user experience.
 - **Keepalive**: Regular events use `fetch` with `keepalive: true` for reliability.

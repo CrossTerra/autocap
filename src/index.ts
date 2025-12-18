@@ -174,7 +174,8 @@ export class Tracker {
       // Use sendBeacon for exit events (more reliable)
       if (payload.eventType === 'page_exit' && navigator.sendBeacon) {
         const data = JSON.stringify(payload);
-        navigator.sendBeacon(this.config.endpoint, data);
+        const blob = new Blob([data], { type: 'application/json' });
+        navigator.sendBeacon(this.config.endpoint, blob);
         return;
       }
 

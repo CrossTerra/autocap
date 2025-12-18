@@ -1,6 +1,6 @@
 {
   "name": "autocap",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Privacy-compliant event tracking library for exit point analysis",
   "license": "MIT",
   "type": "module",
@@ -32,4 +32,3 @@
     "typescript": "^5.3.3"
   }
 }
-
