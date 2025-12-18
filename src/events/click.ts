@@ -4,7 +4,6 @@
 
 import { EventPayload } from '../types';
 import { sanitizeElementId, sanitizeClassName, sanitizeUrl, sanitizeElementName } from '../utils/sanitize';
-import { throttle } from '../utils/throttle';
 
 export interface ClickTrackerConfig {
   enabled: boolean;
@@ -177,18 +176,11 @@ export class ClickTracker {
   };
 
   /**
-   * Throttled click handler
-   */
-  private throttledHandler!: (event: Event) => void;
-
-  /**
    * Start tracking clicks
    */
   start(): void {
     if (!this.config.enabled) return;
 
-    // Create throttled handler
-    this.throttledHandler = throttle(this.handleClick, this.config.throttle) as (event: Event) => void;
 
     // Track mouse clicks (desktop)
     const clickHandler = (e: Event) => {
@@ -196,12 +188,12 @@ export class ClickTracker {
         // Skip on touch devices
         return;
       }
-      this.throttledHandler(e);
+      this.handleClick(e as MouseEvent);
     };
 
     // Track touch events (mobile)
     const touchHandler = (e: Event) => {
-      this.throttledHandler(e);
+      this.handleClick(e as TouchEvent);
     };
 
     if (typeof document !== 'undefined') {
