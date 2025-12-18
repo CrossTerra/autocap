@@ -61,14 +61,13 @@ export class PageTracker {
     const loadTime = performance.now ? performance.now() - this.loadStartTime : 0;
 
     const payload: Partial<EventPayload> = {
-      eventType: 'page_load',
+      event_type: 'page_load',
       url: this.getCurrentUrl(),
-      referrer: this.getReferrer(),
-      pageTitle: this.getPageTitle(),
+      page_title: this.getPageTitle(),
       data: {
-        loadTime: Math.round(loadTime),
-        previousUrl: this.previousUrl || undefined
-      }
+        load_time: Math.round(loadTime)
+      },
+      ...(this.previousUrl && { prev_url_path: this.previousUrl })
     };
 
     this.config.onEvent(payload as EventPayload);
@@ -84,13 +83,11 @@ export class PageTracker {
     if (!this.config.enabled) return;
 
     const payload: Partial<EventPayload> = {
-      eventType: 'page_load',
+      event_type: 'page_load',
       url: this.getCurrentUrl(),
-      referrer: this.getReferrer(),
-      pageTitle: this.getPageTitle(),
-      data: {
-        previousUrl: this.previousUrl || undefined
-      }
+      page_title: this.getPageTitle(),
+      data: {},
+      ...(this.previousUrl && { prev_url_path: this.previousUrl })
     };
 
     this.config.onEvent(payload as EventPayload);

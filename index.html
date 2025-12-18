@@ -204,6 +204,10 @@
       border-left-color: #e74c3c;
     }
 
+    .event-item.session_start {
+      border-left-color: #9b59b6;
+    }
+
     .event-header {
       display: flex;
       justify-content: space-between;
@@ -554,10 +558,10 @@
         }
 
         function updateStats() {
-          const stats = { click: 0, input: 0, page_load: 0, page_exit: 0 };
+          const stats = { click: 0, input: 0, page_load: 0, page_exit: 0, session_start: 0 };
           events.forEach(e => {
-            if (stats.hasOwnProperty(e.eventType)) {
-              stats[e.eventType]++;
+            if (stats.hasOwnProperty(e.event_type)) {
+              stats[e.event_type]++;
             }
           });
           clickCountEl.textContent = stats.click;
@@ -578,75 +582,27 @@
             return;
           }
 
-          function buildPageEventData(event, displayData) {
-            displayData.url = event.url;
-            if (event.referrer) displayData.referrer = event.referrer;
-            if (event.pageTitle) displayData.pageTitle = event.pageTitle;
-          }
-
-          function buildClickEventData(event, displayData) {
-            if (event.data && event.data.clickElement) {
-              const el = event.data.clickElement;
-              displayData.clickElement = {
-                tag: el.tagName,
-                ...(el.id && { id: el.id }),
-                ...(el.className && { className: el.className }),
-                ...(el.coordinates && { clickPosition: el.coordinates }),
-                ...(el.linkUrl && { linkUrl: el.linkUrl }),
-                ...(el.linkText && { linkText: el.linkText }),
-                ...(el.buttonText && { buttonText: el.buttonText })
-              };
-            }
-          }
-
-          function buildInputEventData(event, displayData) {
-            // Input data is now in inputElement, no separate input object needed
-            if (event.data && event.data.inputElement) {
-              displayData.inputElement = event.data.inputElement;
-            }
-          }
 
           function buildSessionInfo(event) {
-            if (event.eventType === 'page_load' && event.sessionId) {
+            if (event.event_type === 'page_load' && event.session_id) {
               return `<div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #ddd; font-size: 11px; color: #7f8c8d;">
-                <strong>Session:</strong> ${event.sessionId.substring(0, 8)}... | 
-                <strong>Time since start:</strong> ${Math.round(event.timeSinceSessionStart / 1000)}s
+                <strong>Session:</strong> ${event.session_id.substring(0, 8)}... | 
+                <strong>Time since start:</strong> ${Math.round(event.elapsed_ms / 1000)}s
               </div>`;
             }
             return '';
           }
 
           function formatEventHTML(event) {
-            const time = new Date(event.eventTimestamp).toLocaleTimeString();
-            let displayData = {};
-
-            if (event.eventType === 'page_load' || event.eventType === 'page_exit') {
-              buildPageEventData(event, displayData);
-            }
+            const time = new Date(event.ts).toLocaleTimeString();
             
-            if (event.eventType === 'click') {
-              buildClickEventData(event, displayData);
-            }
-            if (event.eventType === 'input') {
-              buildInputEventData(event, displayData);
-            }
-            
-            // Merge remaining event data (excluding what we've already processed)
-            const remainingData = { ...event.data };
-            if (event.eventType === 'click' && remainingData.clickElement) {
-              delete remainingData.clickElement; // Already added by buildClickEventData
-            }
-            if (event.eventType === 'input' && remainingData.inputElement) {
-              delete remainingData.inputElement; // Already added by buildInputEventData
-            }
-            displayData = { ...displayData, ...remainingData };
-
-            const dataStr = JSON.stringify(displayData, null, 2);
+            // Display event payload as-is, no transformation
+            const dataStr = JSON.stringify(event, null, 2);
             const sessionInfo = buildSessionInfo(event);
 
-            return `<div class="event-item ${event.eventType}">
+            return `<div class="event-item ${event.event_type}">
               <div class="event-header">
-                <span class="event-type">${event.eventType}</span>
+                <span class="event-type">${event.event_type}</span>
                 <span class="event-time">${time}</span>
               </div>
               <div class="event-data">${escapeHtml(dataStr)}</div>${sessionInfo}
@@ -670,8 +626,8 @@
             const newEvents = trackerEvents.slice(lastEventCount);
             newEvents.forEach(event => {
               const exists = events.some(e => {
-                if (e.eventTimestamp === event.eventTimestamp && e.eventType === event.eventType) {
-                  return event.eventType === 'page_load' ? e.url === event.url : true;
+                if (e.ts === event.ts && e.event_type === event.event_type) {
+                  return event.event_type === 'page_load' ? e.url_path === event.url_path : true;
                 }
                 return false;
               });
@@ -747,7 +703,7 @@
                 // Debug: Check events directly
                 const trackerEvents = tracker.getEvents();
                 console.log('Events after SPA navigation:', trackerEvents.length);
-                const pageLoadEvents = trackerEvents.filter(e => e.eventType === 'page_load');
+                const pageLoadEvents = trackerEvents.filter(e => e.event_type === 'page_load');
                 console.log('Page load events:', pageLoadEvents.length, pageLoadEvents);
               }, 150);
             } else {

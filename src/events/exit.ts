@@ -38,7 +38,7 @@ export class ExitTracker {
   /**
    * Extract exit element metadata
    */
-  private extractExitElement(element: Element | undefined): EventPayload['data']['exitElement'] | undefined {
+  private extractExitElement(element: Element | undefined): EventPayload['data']['exit_element'] | undefined {
     if (!element) return undefined;
 
     return {
@@ -65,11 +65,11 @@ export class ExitTracker {
       : undefined;
 
     const payload: Partial<EventPayload> = {
-      eventType: 'page_exit',
+      event_type: 'page_exit',
       data: {
-        lastInteraction: lastInteractionType,
-        timeOnPage,
-        exitElement
+        last_interaction: lastInteractionType,
+        time_on_page: timeOnPage,
+        ...(exitElement && { exit_element: exitElement })
       }
     };
 

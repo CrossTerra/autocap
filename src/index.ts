@@ -3,17 +3,24 @@
  * Focused on exit point analysis with high-granularity input/click tracking
  */
 
-import { TrackerConfig, EventPayload, StorageType } from './types';
+import { TrackerConfig, EventPayload } from './types';
 import { SessionManager } from './session';
 import { ClickTracker } from './events/click';
 import { InputTracker } from './events/input';
 import { PageTracker } from './events/page';
 import { ExitTracker } from './events/exit';
-import { getBrowserMetadata } from './utils/browser';
-import { sanitizeUrl, sanitizeReferrer } from './utils/sanitize';
+import { getBrowserMetadata, hashUserAgent, generateUUID } from './utils/browser';
+import { sanitizeUrl, sanitizeReferrer, parseUrl, parseReferrer, derivePageId } from './utils/sanitize';
 import { initializePolyfills } from './compat/polyfills';
 
-const DEFAULT_CONFIG: Required<Omit<TrackerConfig, 'endpoint'>> & { endpoint?: string } = {
+const DEFAULT_CONFIG: Required<Omit<TrackerConfig, 'endpoint' | 'environment' | 'app_version' | 'trace_id' | 'request_id' | 'sampling_rate'>> & { 
+  endpoint?: string;
+  environment?: string;
+  app_version?: string;
+  trace_id?: string;
+  request_id?: string;
+  sampling_rate?: number;
+} = {
   sessionStorage: 'sessionStorage',
   sessionTimeout: 30 * 60 * 1000, // 30 minutes
   trackClicks: true,
@@ -29,7 +36,7 @@ const DEFAULT_CONFIG: Required<Omit<TrackerConfig, 'endpoint'>> & { endpoint?: s
 };
 
 export class Tracker {
-  private config: Required<Omit<TrackerConfig, 'endpoint'>> & { endpoint?: string };
+  private config: TrackerConfig & typeof DEFAULT_CONFIG;
   private session: SessionManager;
   private clickTracker: ClickTracker;
   private inputTracker: InputTracker;
@@ -82,27 +89,78 @@ export class Tracker {
    * Update session activity and track interactions for exit detection
    */
   private updateSessionActivity(partial: Partial<EventPayload>): void {
-    if (partial.eventType === 'click' || partial.eventType === 'input') {
+    if (partial.event_type === 'click' || partial.event_type === 'input') {
       this.session.updateLastActivity();
       // Track interaction for exit detection
-      if (partial.data?.clickElement || partial.data?.inputElement) {
-        this.exitTracker.trackInteraction(partial.eventType);
+      if (partial.element_tag) {
+        this.exitTracker.trackInteraction(partial.event_type);
       }
     }
   }
 
   /**
-   * Handle page_load specific logic (isNewSession flag)
+   * Handle page_load specific logic (isNewSession flag and session_start event)
    */
-  private handlePageLoadData(partial: Partial<EventPayload>, data: EventPayload['data']): void {
-    if (partial.eventType === 'page_load') {
+  private handlePageLoadData(partial: Partial<EventPayload>): void {
+    if (partial.event_type === 'page_load') {
       const isNewSession = this.session.getIsNewSession();
-      data.isNewSession = isNewSession;
       // Mark session as established after first page_load
       if (isNewSession) {
         this.session.markSessionAsEstablished();
+        // Emit session_start event with full browser metadata
+        this.emitSessionStartEvent();
       }
     }
+  }
+
+  /**
+   * Emit session_start event with full browser metadata
+   */
+  private emitSessionStartEvent(): void {
+    const now = Date.now();
+    const sessionStart = this.session.getSessionStartTime();
+    const browserMetadata = getBrowserMetadata();
+    
+    const url = this.getCurrentUrl();
+    const urlParsed = parseUrl(url);
+    const referrer = this.getReferrer();
+    const referrerParsed = parseReferrer(referrer);
+    
+    const sessionStartPayload: EventPayload = {
+      event_id: generateUUID(),
+      event_type: 'session_start',
+      session_id: this.session.getSessionId(),
+      session_start_ts: sessionStart,
+      ts: now,
+      ts_iso: new Date(now).toISOString(),
+      elapsed_ms: 0,
+      url_host: urlParsed.host,
+      url_path: urlParsed.path,
+      url: urlParsed.raw,
+      referrer_host: referrerParsed.host,
+      referrer_path: referrerParsed.path,
+      page_title: this.getPageTitle(),
+      page_id: derivePageId(urlParsed.path),
+      is_new_session: true,
+      browser: browserMetadata,
+      data: {},
+      ...this.getAnalyticsFields()
+    };
+
+    this.handleEvent(sessionStartPayload);
+  }
+
+  /**
+   * Get analytics fields from config
+   */
+  private getAnalyticsFields(): Partial<EventPayload> {
+    const fields: Partial<EventPayload> = {};
+    if (this.config.environment) fields.environment = this.config.environment;
+    if (this.config.app_version) fields.app_version = this.config.app_version;
+    if (this.config.trace_id) fields.trace_id = this.config.trace_id;
+    if (this.config.request_id) fields.request_id = this.config.request_id;
+    if (this.config.sampling_rate !== undefined) fields.sampling_rate = this.config.sampling_rate;
+    return fields;
   }
 
   /**
@@ -111,26 +169,85 @@ export class Tracker {
   private completePayload(partial: Partial<EventPayload>): EventPayload {
     const now = Date.now();
     const sessionStart = this.session.getSessionStartTime();
+    const elapsed = now - sessionStart;
     
     // Update session activity for interactive events
     this.updateSessionActivity(partial);
 
-    // Handle page_load specific data
+    // Handle page_load specific data (including session_start emission)
     const data = partial.data || {};
-    this.handlePageLoadData(partial, data);
+    this.handlePageLoadData(partial);
 
-    return {
-      sessionId: this.session.getSessionId(),
-      sessionStartTime: sessionStart,
-      eventTimestamp: now,
-      timeSinceSessionStart: now - sessionStart,
-      eventType: partial.eventType || 'click',
-      url: partial.url || this.getCurrentUrl(),
-      referrer: partial.referrer || this.getReferrer(),
-      pageTitle: partial.pageTitle || this.getPageTitle(),
-      data: data,
-      browser: getBrowserMetadata()
+    // Parse URLs
+    const url = partial.url || this.getCurrentUrl();
+    const urlParsed = parseUrl(url);
+    // Get referrer (page tracker may have set it, but we'll use getReferrer for consistency)
+    const referrerStr = this.getReferrer();
+    const referrerParsed = parseReferrer(referrerStr);
+
+    // Get browser metadata
+    const browserMetadata = getBrowserMetadata();
+    const uaHash = hashUserAgent(browserMetadata.userAgent);
+
+    // Build base payload
+    const payload: EventPayload = {
+      event_id: generateUUID(),
+      event_type: partial.event_type || 'click',
+      session_id: this.session.getSessionId(),
+      session_start_ts: sessionStart,
+      ts: now,
+      ts_iso: new Date(now).toISOString(),
+      elapsed_ms: elapsed,
+      url_host: urlParsed.host,
+      url_path: urlParsed.path,
+      referrer_host: referrerParsed.host,
+      page_title: partial.page_title || this.getPageTitle(),
+      page_id: derivePageId(urlParsed.path),
+      data: data || {},
+      ...this.getAnalyticsFields()
     };
+
+    // Add optional URL (raw)
+    if (urlParsed.raw) {
+      payload.url = urlParsed.raw;
+    }
+
+    // Add optional referrer_path
+    if (referrerParsed.path) {
+      payload.referrer_path = referrerParsed.path;
+    }
+
+    // Add prev_url_path if present in partial (not in data)
+    if (partial.prev_url_path) {
+      const prevParsed = parseUrl(partial.prev_url_path);
+      payload.prev_url_path = prevParsed.path;
+    }
+
+    // Add is_new_session for page_load events
+    if (partial.event_type === 'page_load' && partial.is_new_session !== undefined) {
+      payload.is_new_session = partial.is_new_session;
+    }
+
+    // Add promoted element fields from partial
+    if (partial.element_tag) payload.element_tag = partial.element_tag;
+    if (partial.element_id) payload.element_id = partial.element_id;
+    if (partial.element_class) payload.element_class = partial.element_class;
+    if (partial.element_name) payload.element_name = partial.element_name;
+    if (partial.element_text_len !== undefined) payload.element_text_len = partial.element_text_len;
+    if (partial.input_type) payload.input_type = partial.input_type;
+    if (partial.field_name) payload.field_name = partial.field_name;
+    if (partial.input_length !== undefined) payload.input_length = partial.input_length;
+
+    // Add minimal browser metadata (not session_start events)
+    if (partial.event_type !== 'session_start') {
+      payload.ua_hash = uaHash;
+      payload.viewport_w = browserMetadata.viewport.width;
+      payload.viewport_h = browserMetadata.viewport.height;
+      payload.timezone = browserMetadata.timezone;
+      // ua_browser, ua_os, ua_device can be added later via parsing
+    }
+
+    return payload;
   }
 
   /**
@@ -176,7 +293,7 @@ export class Tracker {
     // Send to endpoint if configured
     if (this.config.endpoint) {
       // Will be sent via flush or immediately for exit events
-      if (payload.eventType === 'page_exit') {
+      if (payload.event_type === 'page_exit') {
         this.sendEvent(payload);
       }
     }
@@ -190,7 +307,7 @@ export class Tracker {
 
     try {
       // Use sendBeacon for exit events (more reliable)
-      if (payload.eventType === 'page_exit' && navigator.sendBeacon) {
+      if (payload.event_type === 'page_exit' && navigator.sendBeacon) {
         const data = JSON.stringify(payload);
         const blob = new Blob([data], { type: 'application/json' });
         navigator.sendBeacon(this.config.endpoint, blob);
@@ -210,7 +327,7 @@ export class Tracker {
           // Silently fail - don't break user experience
         });
       }
-    } catch {
+    } catch (_error) {
       // Silently fail
     }
   }
