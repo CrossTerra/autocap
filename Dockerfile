@@ -1,6 +1,9 @@
 # Use nginx alpine image for a lightweight web server
 FROM nginx:alpine
 
+# Install curl for health checks
+RUN apk add --no-cache curl
+
 # Copy the HTML file to nginx's default directory
 COPY index.html /usr/share/nginx/html/
 
