@@ -34,3 +34,33 @@ export function getBrowserMetadata(): BrowserMetadata {
   };
 }
 
+/**
+ * Hash user agent string for grouping/joins
+ * Uses a simple hash function (djb2-like) for consistency
+ * In production, you might want to use crypto.subtle.digest for SHA-256
+ */
+export function hashUserAgent(userAgent: string): string {
+  if (!userAgent) return '';
+  
+  // Simple hash function (djb2 variant)
+  let hash = 5381;
+  for (let i = 0; i < userAgent.length; i++) {
+    hash = ((hash << 5) + hash) + userAgent.charCodeAt(i);
+    hash = hash & hash; // Convert to 32-bit integer
+  }
+  
+  // Return as hex string
+  return 'xxh3:' + Math.abs(hash).toString(16);
+}
+
+/**
+ * Generate UUID v4
+ */
+export function generateUUID(): string {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+

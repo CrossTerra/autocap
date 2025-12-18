@@ -11,6 +11,7 @@ Privacy-compliant auto-capture event tracking library focused on exit point anal
 - ✅ **SPA Navigation** - Track page loads in single-page applications
 - ✅ **Dynamic Elements** - Works with dynamically created DOM elements via event delegation
 - ✅ **Privacy-First** - No PII collection, complies with global privacy regulations (GDPR, PIPL, CCPA)
+- ✅ **Analytics-Optimized** - Flattened event structure with normalized URLs for efficient dashboard queries
 - ✅ **Global Browser Compatible** - Works across modern browsers including Chrome, Safari, Firefox, Edge, Opera, Samsung Internet, WeChat, UC, QQ, 360, Baidu
 - ✅ **Lean** - < 5KB gzipped bundle size
 
@@ -100,19 +101,14 @@ interface TrackerConfig {
   // Events
   trackClicks?: boolean
   trackInputs?: boolean
-  trackScroll?: boolean
-  trackVisibility?: boolean
-  trackForms?: boolean
   
   // Throttling
   inputThrottle?: number // milliseconds
-  scrollThrottle?: number // milliseconds
   clickThrottle?: number // milliseconds
   
   // Privacy
   sanitizeUrls?: boolean
   excludeQueryParams?: boolean
-  safelist?: string[] // CSS selectors to exclude
   
   // Data
   maxEventsInMemory?: number
@@ -121,12 +117,28 @@ interface TrackerConfig {
   
   // Compatibility
   enablePolyfills?: boolean
+  
+  // Analytics metadata (optional, added to all events)
+  environment?: string // e.g., 'dev' | 'staging' | 'prod'
+  app_version?: string // semver string
+  trace_id?: string // for backend correlation
+  request_id?: string // for backend correlation
+  sampling_rate?: number // if sampling is implemented
 }
 ```
 
 ## Test Harness
 
-A test harness is included to help you test and debug AutoCap. To run it:
+A test harness (`index.html`) is included in the npm package to help you test and debug AutoCap. The test harness provides:
+- Interactive testing of click, input, and page navigation events
+- Real-time event log display
+- Configuration options
+- Event export functionality
+- SPA navigation simulation
+
+### Development Usage
+
+For local development in this repository:
 
 1. Build the library:
    ```bash
@@ -140,14 +152,25 @@ A test harness is included to help you test and debug AutoCap. To run it:
 
 3. Open `index.html` in your browser (the server will typically show the URL, usually `http://localhost:3000`)
 
-The test harness provides:
-- Interactive testing of click, input, and page navigation events
-- Real-time event log display
-- Configuration options
-- Event export functionality
-- SPA navigation simulation
-
 **Note:** Using a local server (like `npx serve`) is recommended over opening the file directly (`file://`) because some features like `pushState` work better with HTTP.
+
+### Serving in Your Project
+
+The test harness is included in the npm package at `node_modules/autocap/index.html`. Here's the simplest way to serve it:
+
+**Express.js example:**
+
+```javascript
+const express = require('express')
+const path = require('path')
+
+const app = express()
+
+// Serve the entire autocap package as static (index.html is served automatically at root)
+app.use('/', express.static(path.join(__dirname, 'node_modules/autocap')))
+```
+
+Then access it at `http://localhost:3000/`.
 
 ## Server-Side Implementation
 
@@ -230,57 +253,174 @@ export default async function handler(
 - **Individual Events**: Each event is sent in a separate request (not batched).
 - **Silent Failures**: The client silently fails if requests fail to avoid breaking user experience.
 - **Keepalive**: Regular events use `fetch` with `keepalive: true` for reliability.
+- **Session Start Events**: A `session_start` event is automatically emitted on the first page load of each session with full browser metadata. Subsequent events include minimal browser fields to reduce payload size.
 
 ## Event Payload Structure
 
+Events are structured for analytics dashboards with flattened dimensions and normalized URLs for efficient querying.
+
 ```typescript
 interface EventPayload {
+  // Event identification
+  event_id: string // UUID, auto-generated
+  event_type: 'click' | 'input' | 'page_load' | 'page_exit' | 'session_start'
+  
   // Session
-  sessionId: string
-  sessionStartTime: number
-  eventTimestamp: number
-  timeSinceSessionStart: number
+  session_id: string
+  session_start_ts: number // milliseconds
+  ts: number // event timestamp in milliseconds
+  ts_iso: string // ISO 8601 string for human readability
+  elapsed_ms: number // milliseconds since session start
   
-  // Event
-  eventType: 'click' | 'input' | 'page_load' | 'page_exit' | 'scroll' | 'visibility'
+  // Location (normalized for low cardinality)
+  url_host: string // e.g., "localhost:3000"
+  url_path: string // e.g., "/products"
+  url?: string // optional raw URL (not for grouping)
+  referrer_host: string // empty if no referrer
+  referrer_path?: string // optional
+  prev_url_path?: string // for SPA navigation
+  page_title: string
+  page_id?: string // stable page identity derived from path (e.g., "products" from "/products")
   
-  // Location
-  url: string // Sanitized
-  referrer: string // Sanitized
-  pageTitle: string
+  // Element dimensions (promoted from data for click/input events)
+  element_tag?: string // tagName for click/input elements
+  element_id?: string // id for click/input elements
+  element_class?: string // className for click/input elements
+  element_name?: string // name attribute for click/input elements
+  element_text_len?: number // textLength for click elements
   
-  // Event-specific data
-  data: {
-    // Click events
-    element?: {
-      tagName: string
-      id?: string // Sanitized
-      className?: string // Sanitized
-      textLength?: number // Not content
-      coordinates?: { x: number; y: number }
-      linkUrl?: string // URL of clicked link (sanitized, for <a> tags only)
-      linkText?: string // Text content of clicked link (limited to 200 chars, for <a> tags only)
-      buttonText?: string // Text content of clicked button (limited to 200 chars, for <button> and input[type="button/submit"] only)
-    }
-    
-    // Input events
-    inputType?: string
-    inputLength?: number // Length only, not value
-    fieldName?: string // Sanitized
-    
-    // Exit events
-    lastInteraction?: string
-    timeOnPage?: number
-    exitElement?: { ... }
-  }
+  // Input-specific dimensions
+  input_type?: string // for input events
+  field_name?: string // for input events
+  input_length?: number // for input events
   
-  // Browser metadata (non-PII)
-  browser: {
-    userAgent: string
-    viewport: { width: number; height: number }
-    language: string
-    timezone: string
-  }
+  // Click event fields (flattened)
+  click_x?: number // click X coordinate
+  click_y?: number // click Y coordinate
+  link_url?: string // URL of clicked link (sanitized)
+  link_text?: string // Text content of clicked link (limited to 200 chars)
+  button_text?: string // Text content of clicked button (limited to 200 chars)
+  
+  // Page event fields (flattened)
+  load_time?: number // page load time in milliseconds
+  
+  // Exit event fields (flattened)
+  last_interaction?: string // type of last interaction before exit
+  time_on_page?: number // milliseconds spent on page
+  exit_element_tag?: string // tagName of exit element
+  exit_element_id?: string // id of exit element
+  exit_element_class?: string // className of exit element
+  
+  // Browser metadata (minimal on regular events, full on session_start)
+  ua_hash?: string // hash of userAgent for joins
+  ua_full?: string // full userAgent string (only on session_start event)
+  viewport_w?: number
+  viewport_h?: number
+  timezone?: string
+  language?: string // browser language (only on session_start event)
+  ua_browser?: string // parsed browser name (optional)
+  ua_os?: string // parsed OS (optional)
+  ua_device?: string // parsed device (optional)
+  
+  // Analytics metadata from config (optional)
+  environment?: string
+  app_version?: string
+  trace_id?: string
+  request_id?: string
+  sampling_rate?: number
+}
+```
+
+### Key Design Decisions
+
+**Fully Flattened Structure**: All event fields are at the top level (no nested `data` object). This includes element dimensions, click coordinates, page load times, and exit metadata. This structure enables easier `GROUP BY` queries in SQL/SLS-style aggregations without nested field access.
+
+**Normalized URLs**: URLs are split into `url_host` and `url_path` to reduce cardinality. Full URLs are high-cardinality and expensive to group by in dashboards.
+
+**Session-Level Browser Metadata**: Full browser metadata (`ua_full`, `language`, `viewport_w/h`, `timezone`) is only sent once per session in a `session_start` event. Regular events include minimal fields (`ua_hash`, `viewport_w/h`, `timezone`) to reduce payload size and storage costs.
+
+**Stable Page Identity**: `page_id` is derived from URL path (e.g., `/products/123` → `products`) to provide a stable identifier that doesn't change with A/B tests or dynamic content.
+
+### Example Click Event
+
+```json
+{
+  "event_id": "3f2c8a1b-4e5f-6a7b-8c9d-0e1f2a3b4c5d",
+  "event_type": "click",
+  "session_id": "789d453b-9e91-4628-98d1-6663fccadbb3",
+  "session_start_ts": 1766084562000,
+  "ts": 1766084562976,
+  "ts_iso": "2025-12-18T10:29:22.976Z",
+  "elapsed_ms": 976,
+  "url_host": "localhost:3000",
+  "url_path": "/products",
+  "referrer_host": "",
+  "page_title": "AutoCap Test - /products",
+  "page_id": "products",
+  "element_tag": "button",
+  "element_id": "add-to-cart",
+  "element_class": "btn btn-primary",
+  "element_text_len": 12,
+  "click_x": 450,
+  "click_y": 320,
+  "ua_hash": "xxh3:a1b2c3d4",
+  "viewport_w": 1707,
+  "viewport_h": 620,
+  "timezone": "America/Los_Angeles"
+}
+```
+
+### Example Input Event
+
+```json
+{
+  "event_id": "7a8b9c0d-1e2f-3a4b-5c6d-7e8f9a0b1c2d",
+  "event_type": "input",
+  "session_id": "789d453b-9e91-4628-98d1-6663fccadbb3",
+  "session_start_ts": 1766084562000,
+  "ts": 1766084563450,
+  "ts_iso": "2025-12-18T10:29:23.450Z",
+  "elapsed_ms": 1450,
+  "url_host": "localhost:3000",
+  "url_path": "/contact",
+  "referrer_host": "",
+  "page_title": "Contact Us",
+  "page_id": "contact",
+  "element_tag": "input",
+  "element_id": "email",
+  "element_class": "form-control",
+  "element_name": "email",
+  "input_type": "email",
+  "field_name": "email",
+  "input_length": 24,
+  "ua_hash": "xxh3:a1b2c3d4",
+  "viewport_w": 1707,
+  "viewport_h": 620,
+  "timezone": "America/Los_Angeles"
+}
+```
+
+### Example Session Start Event
+
+```json
+{
+  "event_id": "a1b2c3d4-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
+  "event_type": "session_start",
+  "session_id": "789d453b-9e91-4628-98d1-6663fccadbb3",
+  "session_start_ts": 1766084562000,
+  "ts": 1766084562000,
+  "ts_iso": "2025-12-18T10:29:22.000Z",
+  "elapsed_ms": 0,
+  "url_host": "localhost:3000",
+  "url_path": "/",
+  "referrer_host": "",
+  "page_title": "AutoCap Test",
+  "page_id": "home",
+  "ua_full": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)...",
+  "viewport_w": 1707,
+  "viewport_h": 620,
+  "language": "en-US",
+  "timezone": "America/Los_Angeles"
 }
 ```
 
@@ -288,8 +428,8 @@ interface EventPayload {
 
 AutoCap is designed to comply with global privacy regulations (GDPR, PIPL, CCPA):
 
-- ✅ **No Input Values** - Never stores input field values
-- ✅ **No PII** - Sanitizes URLs, field names, and element data
+- ✅ **No Input Values** - Never stores input field values, only character count
+- ✅ **No PII in Values** - Only collects metadata (length, type, field names) - never actual input values
 - ✅ **Metadata Only** - Only collects non-identifying metadata
 - ✅ **Data Localization** - Configure endpoint to store data in your preferred region
 

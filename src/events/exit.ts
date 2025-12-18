@@ -36,16 +36,16 @@ export class ExitTracker {
   }
 
   /**
-   * Extract exit element metadata
+   * Extract exit element metadata and add to payload
    */
-  private extractExitElement(element: Element | undefined): EventPayload['data']['exitElement'] | undefined {
-    if (!element) return undefined;
+  private addExitElementMetadata(element: Element | undefined, payload: Partial<EventPayload>): void {
+    if (!element) return;
 
-    return {
-      tagName: element.tagName.toLowerCase(),
-      id: sanitizeElementId((element as HTMLElement).id),
-      className: sanitizeClassName((element as HTMLElement).className)
-    };
+    payload.exit_element_tag = element.tagName.toLowerCase();
+    const id = sanitizeElementId((element as HTMLElement).id);
+    const className = sanitizeClassName((element as HTMLElement).className);
+    if (id) payload.exit_element_id = id;
+    if (className) payload.exit_element_class = className;
   }
 
   /**
@@ -60,18 +60,16 @@ export class ExitTracker {
 
     const timeOnPage = Date.now() - this.pageStartTime;
     const lastInteractionType = this.lastInteraction ? this.lastInteraction.type : 'unknown';
-    const exitElement = this.lastInteraction && this.lastInteraction.element
-      ? this.extractExitElement(this.lastInteraction.element)
-      : undefined;
 
     const payload: Partial<EventPayload> = {
-      eventType: 'page_exit',
-      data: {
-        lastInteraction: lastInteractionType,
-        timeOnPage,
-        exitElement
-      }
+      event_type: 'page_exit',
+      last_interaction: lastInteractionType,
+      time_on_page: timeOnPage
     };
+
+    if (this.lastInteraction && this.lastInteraction.element) {
+      this.addExitElementMetadata(this.lastInteraction.element, payload);
+    }
 
     // Use sendBeacon for reliable exit tracking
     this.config.onEvent(payload as EventPayload);
