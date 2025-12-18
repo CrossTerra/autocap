@@ -481,47 +481,32 @@
     function initTestHarness(Tracker) {
       let tracker = null;
       let events = [];
-
-      // Get DOM elements
-      function           getDOMElements() {
-        return {
-          statusEl: document.getElementById('status'),
-          sessionIdEl: document.getElementById('sessionId'),
-          sessionStartEl: document.getElementById('sessionStart'),
-          eventCountEl: document.getElementById('eventCount'),
-          eventsListEl: document.getElementById('eventsList'),
-          startBtn: document.getElementById('startBtn'),
-          stopBtn: document.getElementById('stopBtn'),
-          clearBtn: document.getElementById('clearBtn'),
-          exportBtn: document.getElementById('exportBtn'),
-          clearSessionBtn: document.getElementById('clearSessionBtn'),
-          clickCountEl: document.getElementById('clickCount'),
-          inputCountEl: document.getElementById('inputCount'),
-          pageLoadCountEl: document.getElementById('pageLoadCount'),
-          exitCountEl: document.getElementById('exitCount')
-        };
-      }
-
-      const el = getDOMElements();
-      const statusEl = el.statusEl;
-      const sessionIdEl = el.sessionIdEl;
-      const sessionStartEl = el.sessionStartEl;
-      const eventCountEl = el.eventCountEl;
-      const eventsListEl = el.eventsListEl;
-      const startBtn = el.startBtn;
-      const stopBtn = el.stopBtn;
-      const clearBtn = el.clearBtn;
-      const exportBtn = el.exportBtn;
-      const clearSessionBtn = el.clearSessionBtn;
-      const clickCountEl = el.clickCountEl;
-      const inputCountEl = el.inputCountEl;
-      const pageLoadCountEl = el.pageLoadCountEl;
-      const exitCountEl = el.exitCountEl;
-
       let pollInterval = null;
       let lastEventCount = 0;
       let spaHistory = ['/'];
       let spaHistoryIndex = 0;
+
+      // Get DOM elements
+      const {
+        statusEl, sessionIdEl, sessionStartEl, eventCountEl, eventsListEl,
+        startBtn, stopBtn, clearBtn, exportBtn, clearSessionBtn,
+        clickCountEl, inputCountEl, pageLoadCountEl, exitCountEl
+      } = {
+        statusEl: document.getElementById('status'),
+        sessionIdEl: document.getElementById('sessionId'),
+        sessionStartEl: document.getElementById('sessionStart'),
+        eventCountEl: document.getElementById('eventCount'),
+        eventsListEl: document.getElementById('eventsList'),
+        startBtn: document.getElementById('startBtn'),
+        stopBtn: document.getElementById('stopBtn'),
+        clearBtn: document.getElementById('clearBtn'),
+        exportBtn: document.getElementById('exportBtn'),
+        clearSessionBtn: document.getElementById('clearSessionBtn'),
+        clickCountEl: document.getElementById('clickCount'),
+        inputCountEl: document.getElementById('inputCount'),
+        pageLoadCountEl: document.getElementById('pageLoadCount'),
+        exitCountEl: document.getElementById('exitCount')
+      };
 
       // Setup helper functions
       function setupHelpers() {
@@ -639,15 +624,10 @@
         return { updateStatus, updateSessionInfo, addEvent, pollEvents, updateCurrentUrl, updateEventDisplay, updateStats, updateEventCount };
       }
 
-      const helpers = setupHelpers();
-      const updateStatus = helpers.updateStatus;
-      const updateSessionInfo = helpers.updateSessionInfo;
-      const addEvent = helpers.addEvent;
-      const pollEvents = helpers.pollEvents;
-      const updateCurrentUrl = helpers.updateCurrentUrl;
-      const updateEventDisplay = helpers.updateEventDisplay;
-      const updateStats = helpers.updateStats;
-      const updateEventCount = helpers.updateEventCount;
+      const {
+        updateStatus, updateSessionInfo, addEvent, pollEvents,
+        updateCurrentUrl, updateEventDisplay, updateStats, updateEventCount
+      } = setupHelpers();
 
       // Setup all features
       function setupFeatures() {
