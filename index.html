@@ -344,11 +344,11 @@
         <h3>Click Events</h3>
         <div class="test-buttons">
           <button class="test-button" id="testClick1">Click Me #1</button>
-          <button class="test-button" id="testClick2">Click Me #2</button>
+          <button class="test-button" id="testClick2">Click Me #2 <span style="font-weight: bold; text-decoration: underline;">(click this span)</span></button>
           <button class="test-button" id="testClick3">Click Me #3</button>
         </div>
         <p style="font-size: 12px; color: #7f8c8d;">
-          Click anywhere on the page or use the buttons above to test click tracking.
+          Click anywhere on the page or use the buttons above to test click tracking. Button #2 has a span inside it to test that clicks on child elements correctly track the parent button.
         </p>
       </div>
 
@@ -428,6 +428,20 @@
           </div>
           <button type="submit" class="test-button">Submit Form</button>
         </form>
+      </div>
+
+      <!-- Exit Event Testing -->
+      <div class="test-section">
+        <h3>Exit Event Testing</h3>
+        <p style="font-size: 12px; color: #7f8c8d; margin-bottom: 15px;">
+          Simulate a page exit event. This will trigger the exit tracking logic and capture the last interaction before exit.
+        </p>
+        <div class="test-buttons">
+          <button class="test-button" id="simulateExitBtn" style="background: #e74c3c;">Simulate Exit</button>
+        </div>
+        <p style="font-size: 11px; color: #7f8c8d; margin-top: 10px;">
+          <strong>Note:</strong> This simulates a pagehide event. Real exit events are triggered when users navigate away or close the tab.
+        </p>
       </div>
 
       <!-- Configuration -->
@@ -852,6 +866,22 @@
         document.getElementById('testForm').addEventListener('submit', (e) => {
           e.preventDefault();
           alert('Form submitted (prevented default)');
+        });
+
+        document.getElementById('simulateExitBtn').addEventListener('click', () => {
+          if (tracker) {
+            // Dispatch a pagehide event to trigger exit tracking
+            // This simulates what happens when a user navigates away or closes the tab
+            const pagehideEvent = new Event('pagehide', { bubbles: true, cancelable: true });
+            window.dispatchEvent(pagehideEvent);
+            
+            // Also poll for the exit event immediately
+            setTimeout(() => {
+              pollEvents();
+            }, 100);
+          } else {
+            alert('Please start tracking first to simulate exit events.');
+          }
         });
       }
 
