@@ -104,7 +104,6 @@ interface TrackerConfig {
   
   // Throttling
   inputThrottle?: number // milliseconds
-  clickThrottle?: number // milliseconds
   
   // Privacy
   sanitizeUrls?: boolean
@@ -112,7 +111,6 @@ interface TrackerConfig {
   
   // Data
   maxEventsInMemory?: number
-  flushInterval?: number // milliseconds
   endpoint?: string // Server endpoint
   
   // Compatibility
@@ -180,7 +178,7 @@ AutoCap sends events to your configured endpoint. Here's how to handle them:
 - **Content-Type**: `application/json` (for all events, including exit events via `sendBeacon`)
 - **Body**: Single `EventPayload` object as JSON string
 
-Events are sent individually (one per request) every 5 seconds (configurable via `flushInterval`), or immediately for exit events.
+Events are sent individually and immediately as they occur.
 
 ### Next.js Route Handler Example
 

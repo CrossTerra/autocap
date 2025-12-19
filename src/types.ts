@@ -13,7 +13,6 @@ export interface TrackerConfig {
   
   // Throttling
   inputThrottle?: number; // milliseconds
-  clickThrottle?: number; // milliseconds
   
   // Privacy
   sanitizeUrls?: boolean;
@@ -21,7 +20,6 @@ export interface TrackerConfig {
   
   // Data
   maxEventsInMemory?: number;
-  flushInterval?: number; // milliseconds
   endpoint?: string; // Server endpoint for sending events
   
   // Compatibility

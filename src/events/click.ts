@@ -7,7 +7,6 @@ import { sanitizeElementId, sanitizeClassName, sanitizeUrl, sanitizeElementName 
 
 export interface ClickTrackerConfig {
   enabled: boolean;
-  throttle: number;
   onEvent: (payload: EventPayload) => void;
 }
 

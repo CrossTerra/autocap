@@ -26,11 +26,9 @@ const DEFAULT_CONFIG: Required<Omit<TrackerConfig, 'endpoint' | 'environment' | 
   trackClicks: true,
   trackInputs: true,
   inputThrottle: 500, // ms - debounce delay (wait until user stops typing)
-  clickThrottle: 0, // no throttle by default
   sanitizeUrls: true,
   excludeQueryParams: true,
   maxEventsInMemory: 100,
-  flushInterval: 5000, // 5 seconds
   enablePolyfills: true
 };
 
@@ -42,7 +40,6 @@ export class Tracker {
   private pageTracker: PageTracker;
   private exitTracker: ExitTracker;
   private eventQueue: EventPayload[] = [];
-  private flushTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(config: TrackerConfig = {}) {
     // Merge with defaults
@@ -59,7 +56,6 @@ export class Tracker {
     // Initialize event trackers
     this.clickTracker = new ClickTracker({
       enabled: this.config.trackClicks,
-      throttle: this.config.clickThrottle,
       onEvent: (payload) => this.handleEvent(payload)
     });
 
@@ -299,7 +295,7 @@ export class Tracker {
   }
 
   /**
-   * Handle event - complete payload and queue/store
+   * Handle event - complete payload and send immediately
    */
   private handleEvent(partial: Partial<EventPayload>): void {
     // Check if payload is already complete (e.g., session_start from emitSessionStartEvent)
@@ -310,7 +306,7 @@ export class Tracker {
     
     const payload = isComplete ? (partial as EventPayload) : this.completePayload(partial);
 
-    // Add to queue
+    // Add to queue (for getEvents() method)
     this.eventQueue.push(payload);
 
     // Enforce max events limit
@@ -318,12 +314,9 @@ export class Tracker {
       this.eventQueue.shift(); // Remove oldest
     }
 
-    // Send to endpoint if configured
+    // Send immediately if endpoint configured
     if (this.config.endpoint) {
-      // Will be sent via flush or immediately for exit events
-      if (payload.event_type === 'page_exit') {
-        this.sendEvent(payload);
-      }
+      this.sendEvent(payload);
     }
   }
 
@@ -361,21 +354,6 @@ export class Tracker {
   }
 
   /**
-   * Flush queued events to server
-   */
-  private flushEvents(): void {
-    if (this.eventQueue.length === 0 || !this.config.endpoint) return;
-
-    const events = [...this.eventQueue];
-    this.eventQueue = [];
-
-    // Send all events
-    events.forEach(event => {
-      this.sendEvent(event);
-    });
-  }
-
-  /**
    * Start tracking
    */
   start(): void {
@@ -384,13 +362,6 @@ export class Tracker {
     this.inputTracker.start();
     this.pageTracker.start();
     this.exitTracker.start();
-
-    // Setup periodic flush
-    if (this.config.endpoint && this.config.flushInterval > 0) {
-      this.flushTimer = setInterval(() => {
-        this.flushEvents();
-      }, this.config.flushInterval);
-    }
   }
 
   /**
@@ -402,15 +373,6 @@ export class Tracker {
     this.inputTracker.stop();
     this.pageTracker.stop();
     this.exitTracker.stop();
-
-    // Clear flush timer
-    if (this.flushTimer) {
-      clearInterval(this.flushTimer);
-      this.flushTimer = null;
-    }
-
-    // Flush remaining events
-    this.flushEvents();
   }
 
   /**
