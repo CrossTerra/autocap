@@ -645,13 +645,27 @@
           }
         }
 
-        return { updateStatus, updateSessionInfo, addEvent, pollEvents, updateCurrentUrl, updateEventDisplay, updateStats, updateEventCount };
+        return {
+          updateStatus: updateStatus,
+          updateSessionInfo: updateSessionInfo,
+          addEvent: addEvent,
+          pollEvents: pollEvents,
+          updateCurrentUrl: updateCurrentUrl,
+          updateEventDisplay: updateEventDisplay,
+          updateStats: updateStats,
+          updateEventCount: updateEventCount
+        };
       }
 
-      const {
-        updateStatus, updateSessionInfo, addEvent, pollEvents,
-        updateCurrentUrl, updateEventDisplay, updateStats, updateEventCount
-      } = setupHelpers();
+      var helpers = setupHelpers();
+      var updateStatus = helpers.updateStatus;
+      var updateSessionInfo = helpers.updateSessionInfo;
+      var addEvent = helpers.addEvent;
+      var pollEvents = helpers.pollEvents;
+      var updateCurrentUrl = helpers.updateCurrentUrl;
+      var updateEventDisplay = helpers.updateEventDisplay;
+      var updateStats = helpers.updateStats;
+      var updateEventCount = helpers.updateEventCount;
 
       // Setup all features
       function setupFeatures() {
