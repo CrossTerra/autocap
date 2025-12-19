@@ -581,10 +581,10 @@
 
           function buildSessionInfo(event) {
             if (event.event_type === 'page_load' && event.session_id) {
-              return `<div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #ddd; font-size: 11px; color: #7f8c8d;">
-                <strong>Session:</strong> ${event.session_id.substring(0, 8)}... | 
-                <strong>Time since start:</strong> ${Math.round(event.elapsed_ms / 1000)}s
-              </div>`;
+              return '<div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #ddd; font-size: 11px; color: #7f8c8d;">' +
+                '<strong>Session:</strong> ' + event.session_id.substring(0, 8) + '... | ' +
+                '<strong>Time since start:</strong> ' + Math.round(event.elapsed_ms / 1000) + 's' +
+                '</div>';
             }
             return '';
           }
@@ -596,13 +596,13 @@
             const dataStr = JSON.stringify(event, null, 2);
             const sessionInfo = buildSessionInfo(event);
 
-            return `<div class="event-item ${event.event_type}">
+            return "<div class="event-item " + event.event_type + "">"
               <div class="event-header">
-                <span class="event-type">${event.event_type}</span>
-                <span class="event-time">${time}</span>
+                "<span class="event-type">" + event.event_type + "</span>"
+                "<span class="event-time">" + time + "</span>"
               </div>
-              <div class="event-data">${escapeHtml(dataStr)}</div>${sessionInfo}
-            </div>`;
+              "<div class="event-data">" + escapeHtml(dataStr) + "</div>" + sessionInfo
+            " + "</div>";
           }
 
           eventsListEl.innerHTML = events.slice().reverse().map(formatEventHTML).join('');
@@ -683,7 +683,7 @@
               return;
             }
             
-            document.title = `AutoCap Test - ${route}`;
+            document.title = "AutoCap Test - " + route;
             updateCurrentUrl();
             
             // Force a poll check immediately after navigation
@@ -711,7 +711,7 @@
         document.getElementById('testPushStateBtn').addEventListener('click', function() {
           const testRoute = '/test-' + Date.now();
           window.history.pushState({ route: testRoute }, '', testRoute);
-          document.title = `AutoCap Test - ${testRoute}`;
+          document.title = "AutoCap Test - " + testRoute;
           updateCurrentUrl();
           
           if (tracker) {
@@ -724,7 +724,7 @@
         // Handle browser back/forward (popstate is already tracked by PageTracker)
         window.addEventListener('popstate', function(e) {
           const route = (e.state && e.state.route) || window.location.pathname || '/';
-          document.title = `AutoCap Test - ${route}`;
+          document.title = "AutoCap Test - " + route;
           updateCurrentUrl();
           // Update our history index
           const currentPath = window.location.pathname;
@@ -747,7 +747,7 @@
               textInputHint.textContent = 'Events will fire after you stop typing (debounced)';
               textInputHint.style.color = '#7f8c8d';
             } else {
-              textInputHint.textContent = `${length} characters - event will fire after debounce`;
+              textInputHint.textContent = length + " characters - event will fire after debounce";
               textInputHint.style.color = '#2ecc71';
             }
           });
@@ -850,7 +850,7 @@
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
-          a.download = `autocap-events-${Date.now()}.json`;
+          a.download = "autocap-events-" + Date.now() + ".json";
           a.click();
           URL.revokeObjectURL(url);
         });
