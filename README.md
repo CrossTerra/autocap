@@ -429,6 +429,122 @@ AutoCap is designed to comply with global privacy regulations (GDPR, PIPL, CCPA)
 - ✅ **Metadata Only** - Only collects non-identifying metadata
 - ✅ **Data Localization** - Configure endpoint to store data in your preferred region
 
+## Server-Side Logging Utilities
+
+AutoCap exports utility functions that you can use in your server-side code to maintain consistent event formatting between client and server logs. This is useful for:
+- Augmenting client events with server-side data (e.g., IP hashing)
+- Creating server-side events (e.g., API calls, errors)
+- Maintaining consistent URL normalization and hashing across your logging pipeline
+
+### Available Utilities
+
+```typescript
+import { 
+  // URL utilities
+  parseUrl,
+  parseReferrer, 
+  derivePageId,
+  sanitizeUrl,
+  // Hashing utilities
+  hashString,        // Fast non-cryptographic hash (djb2)
+  hashStringSecure,  // Secure SHA-256 hash (async)
+  // Other
+  generateUUID
+} from 'autocap';
+```
+
+### Usage Examples
+
+#### URL Normalization
+
+```typescript
+import { parseUrl, parseReferrer, derivePageId } from 'autocap';
+
+// Parse URL into host and path
+const url = parseUrl('https://example.com/products/123?foo=bar');
+// → { host: 'example.com', path: '/products/123', raw: 'https://...' }
+
+// Parse referrer
+const ref = parseReferrer('https://google.com/search');
+// → { host: 'google.com', path: '/search' }
+
+// Derive stable page ID
+const pageId = derivePageId('/products/123/details');
+// → 'products'
+```
+
+#### Hashing PII
+
+```typescript
+import { hashString, hashStringSecure } from 'autocap';
+
+// Fast non-cryptographic hash (synchronous) - for user agents, non-sensitive data
+const uaHash = hashString(req.headers['user-agent']);
+// → 'xxh3:1a2b3c4d'
+
+// Secure SHA-256 hash for PII (async) - for IPs, emails, etc.
+const emailHash = await hashStringSecure('user@example.com');
+// → 'sha256:a1b2c3d4e5f6...'
+
+// Hash IP address (extract first IP from x-forwarded-for)
+const ipHeader = req.headers['x-forwarded-for'];
+const firstIp = ipHeader?.split(',')[0]?.trim();
+const ipHash = await hashStringSecure(firstIp || 'unknown');
+// → 'sha256:7f8e9d0c1b2a3f4e'
+```
+
+#### Complete Server Log Entry
+
+```typescript
+import { 
+  parseUrl, 
+  parseReferrer, 
+  derivePageId, 
+  hashString,
+  hashStringSecure,
+  generateUUID 
+} from 'autocap';
+
+export async function createServerLogEntry(req: Request) {
+  const url = new URL(req.url);
+  const urlData = parseUrl(req.url);
+  const referrerData = parseReferrer(req.headers.get('referer'));
+  
+  // Extract first IP from x-forwarded-for
+  const ipHeader = req.headers.get('x-forwarded-for');
+  const firstIp = ipHeader?.split(',')[0]?.trim();
+  
+  return {
+    event_id: generateUUID(),
+    event_type: 'server_request',
+    ts: Date.now(),
+    ts_iso: new Date().toISOString(),
+    url_host: urlData.host,
+    url_path: urlData.path,
+    referrer_host: referrerData.host,
+    referrer_path: referrerData.path,
+    page_id: derivePageId(urlData.path),
+    ua_hash: hashString(req.headers.get('user-agent') || ''),
+    ip_hash: await hashStringSecure(firstIp || 'unknown'),
+  };
+}
+```
+
+### Hash Function Details
+
+**`hashString(input: string): string`**
+- **Algorithm**: djb2 variant (non-cryptographic)
+- **Synchronous**: Yes
+- **Use Case**: User agents, non-sensitive identifiers
+- **Output**: `'xxh3:1a2b3c4d'` or empty string
+
+**`hashStringSecure(input: string): Promise<string>`**
+- **Algorithm**: SHA-256 (cryptographic)
+- **Synchronous**: No (uses Web Crypto API)
+- **Use Case**: PII like IPs, emails, phone numbers
+- **Output**: `'sha256:7f8e9d0c...'` (first 16 hex chars) or `'unknown'`
+- **Fallback**: Uses `hashString()` if crypto unavailable
+
 ## Browser Compatibility
 
 Written to be compatible with:

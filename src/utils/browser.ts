@@ -35,22 +35,49 @@ export function getBrowserMetadata(): BrowserMetadata {
 }
 
 /**
- * Hash user agent string for grouping/joins
- * Uses a simple hash function (djb2-like) for consistency
- * In production, you might want to use crypto.subtle.digest for SHA-256
+ * Generic string hashing function (fast, non-cryptographic)
+ * Uses djb2 variant - suitable for grouping/joins, not for security
+ * @param input - String to hash
+ * @returns Hash string prefixed with 'xxh3:' or empty string if input is empty
  */
-export function hashUserAgent(userAgent: string): string {
-  if (!userAgent) return '';
+export function hashString(input: string): string {
+  if (!input) return '';
   
   // Simple hash function (djb2 variant)
   let hash = 5381;
-  for (let i = 0; i < userAgent.length; i++) {
-    hash = ((hash << 5) + hash) + userAgent.charCodeAt(i);
+  for (let i = 0; i < input.length; i++) {
+    hash = ((hash << 5) + hash) + input.charCodeAt(i);
     hash = hash & hash; // Convert to 32-bit integer
   }
   
   // Return as hex string
   return 'xxh3:' + Math.abs(hash).toString(16);
+}
+
+/**
+ * Generic secure string hashing function (SHA-256)
+ * Use for PII like IP addresses where cryptographic security is important
+ * @param input - String to hash
+ * @returns Promise that resolves to hash string prefixed with 'sha256:' or 'unknown' if input is empty
+ */
+export async function hashStringSecure(input: string): Promise<string> {
+  if (!input || input === 'unknown') {
+    return 'unknown';
+  }
+
+  try {
+    // Use Web Crypto API for hashing (available in browsers and modern Node/Edge runtimes)
+    const encoder = new TextEncoder();
+    const data = encoder.encode(input);
+    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    const hashHex = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+    // Return first 16 chars for readability
+    return `sha256:${hashHex.substring(0, 16)}`;
+  } catch (error) {
+    // Fallback to fast hash if crypto is unavailable
+    return hashString(input);
+  }
 }
 
 /**

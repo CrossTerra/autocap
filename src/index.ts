@@ -9,7 +9,7 @@ import { ClickTracker } from './events/click';
 import { InputTracker } from './events/input';
 import { PageTracker } from './events/page';
 import { ExitTracker } from './events/exit';
-import { getBrowserMetadata, hashUserAgent, generateUUID } from './utils/browser';
+import { getBrowserMetadata, hashString, generateUUID } from './utils/browser';
 import { sanitizeUrl, sanitizeReferrer, parseUrl, parseReferrer, derivePageId } from './utils/sanitize';
 import { initializePolyfills } from './compat/polyfills';
 
@@ -218,7 +218,7 @@ export class Tracker {
   private addBrowserMetadata(payload: EventPayload, eventType: EventType | undefined): void {
     if (eventType === 'session_start') return;
     const browserMetadata = getBrowserMetadata();
-    payload.ua_hash = hashUserAgent(browserMetadata.userAgent);
+    payload.ua_hash = hashString(browserMetadata.userAgent);
     payload.viewport_w = browserMetadata.viewport.width;
     payload.viewport_h = browserMetadata.viewport.height;
     payload.timezone = browserMetadata.timezone;
@@ -399,4 +399,21 @@ export class Tracker {
 
 // Export types
 export type { TrackerConfig, EventPayload, EventType };
+
+// Export utility functions for server-side logging
+export { 
+  // URL utilities
+  sanitizeUrl, 
+  parseUrl, 
+  parseReferrer, 
+  derivePageId
+} from './utils/sanitize';
+export { 
+  // Hashing utilities
+  hashString,
+  hashStringSecure,
+  // Other utilities
+  generateUUID
+} from './utils/browser';
+export type { ParsedUrl } from './utils/sanitize';
 
