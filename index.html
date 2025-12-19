@@ -468,29 +468,25 @@
 
   <!-- Load the AutoCap library -->
   <script src="./dist/autocap.umd.js"></script>
-  <script type="module">
-    // Try to load ES module if available (better for development)
-    let Tracker;
-    
-    try {
-      const module = await import('./dist/autocap.js');
-      Tracker = module.Tracker;
-    } catch (e) {
-      // Fallback to UMD (already loaded via script tag)
-      Tracker = window.AutoCap && window.AutoCap.Tracker;
-    }
+  <script>
+    // Use UMD build for maximum compatibility (Safari 14+, Chrome 90+, Firefox 88+)
+    // The library is available at window.AutoCap after the UMD script loads
+    (function() {
+      var Tracker = window.AutoCap && window.AutoCap.Tracker;
 
-    if (!Tracker) {
-      console.error('Failed to load AutoCap library');
-      document.body.innerHTML = '<div style="padding: 20px; color: red; font-family: sans-serif;">' +
-        '<h2>Error: Could not load AutoCap library</h2>' +
-        '<p>Make sure <code>dist/autocap.umd.js</code> exists in the same directory as this HTML file.</p>' +
-        '<p>If you\'re opening this file directly, the UMD build should work. If using a server, both ES module and UMD builds are supported.</p>' +
-        '</div>';
-    } else {
+      if (!Tracker) {
+        console.error('Failed to load AutoCap library');
+        document.body.innerHTML = '<div style="padding: 20px; color: red; font-family: sans-serif;">' +
+          '<h2>Error: Could not load AutoCap library</h2>' +
+          '<p>Make sure <code>dist/autocap.umd.js</code> exists in the same directory as this HTML file.</p>' +
+          '<p>The UMD build should work in all browsers including Safari 14+.</p>' +
+          '</div>';
+        return;
+      }
+
       // Initialize the test harness
       initTestHarness(Tracker);
-    }
+    })();
 
     function initTestHarness(Tracker) {
       let tracker = null;

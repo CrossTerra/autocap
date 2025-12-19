@@ -14,9 +14,14 @@ export interface ClickTrackerConfig {
 export class ClickTracker {
   private config: ClickTrackerConfig;
   private boundHandlers: Array<{ event: string; handler: EventListener; target: EventTarget }> = [];
+  private isTouchDevice: boolean = false;
 
   constructor(config: ClickTrackerConfig) {
     this.config = config;
+    // Detect touch device at initialization time
+    if (typeof window !== 'undefined') {
+      this.isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+    }
   }
 
 
@@ -27,7 +32,13 @@ export class ClickTracker {
     if ('clientX' in event && 'clientY' in event) {
       return { x: event.clientX, y: event.clientY };
     }
-    if (event.type === 'touchstart' && 'touches' in event && event.touches.length > 0) {
+    // For touchend events, use changedTouches instead of touches
+    if ('changedTouches' in event && event.changedTouches.length > 0) {
+      const touch = event.changedTouches[0];
+      return { x: touch.clientX, y: touch.clientY };
+    }
+    // Fallback for touchstart (shouldn't be used anymore)
+    if ('touches' in event && event.touches.length > 0) {
       const touch = event.touches[0];
       return { x: touch.clientX, y: touch.clientY };
     }
@@ -181,29 +192,25 @@ export class ClickTracker {
   start(): void {
     if (!this.config.enabled) return;
 
-
-    // Track mouse clicks (desktop)
-    const clickHandler = (e: Event) => {
-      if (typeof window !== 'undefined' && 'ontouchstart' in window) {
-        // Skip on touch devices
-        return;
-      }
-      this.handleClick(e as MouseEvent);
-    };
-
-    // Track touch events (mobile)
-    const touchHandler = (e: Event) => {
-      this.handleClick(e as TouchEvent);
-    };
-
     if (typeof document !== 'undefined') {
-      document.addEventListener('click', clickHandler);
-      document.addEventListener('touchstart', touchHandler);
-      
-      this.boundHandlers.push(
-        { event: 'click', handler: clickHandler, target: document },
-        { event: 'touchstart', handler: touchHandler, target: document }
-      );
+      if (this.isTouchDevice) {
+        // On touch devices, use touchend instead of click to get accurate target
+        // touchend gives us the actual element that was touched
+        const touchHandler = (e: Event) => {
+          this.handleClick(e as TouchEvent);
+        };
+        
+        document.addEventListener('touchend', touchHandler, { passive: true });
+        this.boundHandlers.push({ event: 'touchend', handler: touchHandler, target: document });
+      } else {
+        // On non-touch devices (desktop), use click
+        const clickHandler = (e: Event) => {
+          this.handleClick(e as MouseEvent);
+        };
+        
+        document.addEventListener('click', clickHandler);
+        this.boundHandlers.push({ event: 'click', handler: clickHandler, target: document });
+      }
     }
   }
 
