@@ -634,10 +634,10 @@
         }
 
         function updateCurrentUrl() {
-          const urlEl = document.getElementById('currentUrl');
+          var urlEl = document.getElementById('currentUrl');
           if (urlEl) {
-            const url = window.location.href;
-            const displayUrl = url.startsWith('file://')
+            var url = window.location.href;
+            var displayUrl = url.indexOf('file://') === 0
               ? window.location.pathname + window.location.search + window.location.hash
               : url;
             urlEl.textContent = displayUrl;
