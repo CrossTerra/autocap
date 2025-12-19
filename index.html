@@ -672,7 +672,9 @@
         // SPA link handler
         function setupSPANavigation() {
         var spaLinks = document.querySelectorAll('.spa-link');
-        spaLinks.forEach(function(link) {
+        // Convert NodeList to Array for forEach compatibility in older browsers
+        var spaLinksArray = Array.prototype.slice.call(spaLinks);
+        spaLinksArray.forEach(function(link) {
           link.addEventListener('click', function(e) {
             e.preventDefault();
             var route = link.getAttribute('data-route') || '/';
@@ -685,8 +687,8 @@
             // Use pushState to simulate SPA navigation
             // For file:// URLs, we need to use a hash or full path
             // This should trigger the PageTracker's monkey-patched pushState
-            const currentPath = window.location.pathname;
-            const newPath = currentPath.split('/').slice(0, -1).join('/') + route;
+            var currentPath = window.location.pathname;
+            var newPath = currentPath.split('/').slice(0, -1).join('/') + route;
             
             try {
               window.history.pushState({ route: route }, '', route);
