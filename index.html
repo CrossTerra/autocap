@@ -743,8 +743,14 @@
           document.title = "AutoCap Test - " + route;
           updateCurrentUrl();
           // Update our history index
-          const currentPath = window.location.pathname;
-          const index = spaHistory.findIndex(function(path) { return path === currentPath; });
+          var currentPath = window.location.pathname;
+          var index = -1;
+          for (var i = 0; i < spaHistory.length; i++) {
+            if (spaHistory[i] === currentPath) {
+              index = i;
+              break;
+            }
+          }
           if (index !== -1) {
             spaHistoryIndex = index;
           }
