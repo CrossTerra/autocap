@@ -590,19 +590,19 @@
           }
 
           function formatEventHTML(event) {
-            const time = new Date(event.ts).toLocaleTimeString();
+            var time = new Date(event.ts).toLocaleTimeString();
             
             // Display event payload as-is, no transformation
-            const dataStr = JSON.stringify(event, null, 2);
-            const sessionInfo = buildSessionInfo(event);
+            var dataStr = JSON.stringify(event, null, 2);
+            var sessionInfo = buildSessionInfo(event);
 
-            return "<div class="event-item " + event.event_type + "">"
-              <div class="event-header">
-                "<span class="event-type">" + event.event_type + "</span>"
-                "<span class="event-time">" + time + "</span>"
-              </div>
-              "<div class="event-data">" + escapeHtml(dataStr) + "</div>" + sessionInfo
-            " + "</div>";
+            return '<div class="event-item ' + event.event_type + '">' +
+              '<div class="event-header">' +
+                '<span class="event-type">' + event.event_type + '</span>' +
+                '<span class="event-time">' + time + '</span>' +
+              '</div>' +
+              '<div class="event-data">' + escapeHtml(dataStr) + '</div>' + sessionInfo +
+            '</div>';
           }
 
           eventsListEl.innerHTML = events.slice().reverse().map(formatEventHTML).join('');
