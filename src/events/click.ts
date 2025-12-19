@@ -15,6 +15,9 @@ export class ClickTracker {
   private config: ClickTrackerConfig;
   private boundHandlers: Array<{ event: string; handler: EventListener; target: EventTarget }> = [];
   private isTouchDevice: boolean = false;
+  private touchStartX: number = 0;
+  private touchStartY: number = 0;
+  private touchMoved: boolean = false;
 
   constructor(config: ClickTrackerConfig) {
     this.config = config;
@@ -162,10 +165,43 @@ export class ClickTracker {
   }
 
   /**
+   * Handle touch start to track initial position
+   */
+  private handleTouchStart = (event: TouchEvent): void => {
+    if (!this.config.enabled || !event.touches || event.touches.length === 0) return;
+    
+    const touch = event.touches[0];
+    this.touchStartX = touch.clientX;
+    this.touchStartY = touch.clientY;
+    this.touchMoved = false;
+  };
+
+  /**
+   * Handle touch move to detect swipes
+   */
+  private handleTouchMove = (event: TouchEvent): void => {
+    if (!this.config.enabled || !event.touches || event.touches.length === 0) return;
+    
+    const touch = event.touches[0];
+    const deltaX = Math.abs(touch.clientX - this.touchStartX);
+    const deltaY = Math.abs(touch.clientY - this.touchStartY);
+    
+    // If moved more than 10px in any direction, consider it a swipe, not a tap
+    if (deltaX > 10 || deltaY > 10) {
+      this.touchMoved = true;
+    }
+  };
+
+  /**
    * Handle click/tap event
    */
   private handleClick = (event: MouseEvent | TouchEvent): void => {
     if (!this.config.enabled) return;
+
+    // For touch events, ignore if it was a swipe
+    if ('changedTouches' in event && this.touchMoved) {
+      return;
+    }
 
     let target = event.target as Element;
     if (!target || !target.tagName) return;
@@ -194,14 +230,28 @@ export class ClickTracker {
 
     if (typeof document !== 'undefined') {
       if (this.isTouchDevice) {
-        // On touch devices, use touchend instead of click to get accurate target
-        // touchend gives us the actual element that was touched
-        const touchHandler = (e: Event) => {
+        // On touch devices, track start, move, and end to distinguish taps from swipes
+        const touchStartHandler = (e: Event) => {
+          this.handleTouchStart(e as TouchEvent);
+        };
+        
+        const touchMoveHandler = (e: Event) => {
+          this.handleTouchMove(e as TouchEvent);
+        };
+        
+        const touchEndHandler = (e: Event) => {
           this.handleClick(e as TouchEvent);
         };
         
-        document.addEventListener('touchend', touchHandler, { passive: true });
-        this.boundHandlers.push({ event: 'touchend', handler: touchHandler, target: document });
+        document.addEventListener('touchstart', touchStartHandler, { passive: true });
+        document.addEventListener('touchmove', touchMoveHandler, { passive: true });
+        document.addEventListener('touchend', touchEndHandler, { passive: true });
+        
+        this.boundHandlers.push(
+          { event: 'touchstart', handler: touchStartHandler, target: document },
+          { event: 'touchmove', handler: touchMoveHandler, target: document },
+          { event: 'touchend', handler: touchEndHandler, target: document }
+        );
       } else {
         // On non-touch devices (desktop), use click
         const clickHandler = (e: Event) => {
