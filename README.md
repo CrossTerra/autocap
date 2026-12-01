@@ -564,5 +564,5 @@ Written to be compatible with:
 
 ## License
 
-MIT
+[MIT](LICENSE)
 

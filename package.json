@@ -3,6 +3,11 @@
   "version": "1.5.0",
   "description": "Privacy-compliant event tracking library for exit point analysis",
   "license": "MIT",
+  "author": "Winton Welsh",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CrossTerra/autocap.git"
+  },
   "type": "module",
   "main": "./dist/autocap.js",
   "types": "./dist/index.d.ts",
